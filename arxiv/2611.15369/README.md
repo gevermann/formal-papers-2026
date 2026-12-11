@@ -69,7 +69,7 @@ Theorem 3.1 is proved through the paper's own partition of `𝒞_n` by the last 
 | Theorem 3.1 | `Papers.arxiv_2611_15369.theorem_3_1` |
 | Proposition 3.2 | `Papers.arxiv_2611_15369.card_indecomposable_decOrderPres`, `Papers.arxiv_2611_15369.prop_3_2` |
 | Proposition 3.3 | `Papers.arxiv_2611_15369.sum_numOrbits_decOrderPres`, `Papers.arxiv_2611_15369.prop_3_3` |
-| (3.13), (3.18), (3.19) | `Papers.arxiv_2611_15369.pO`, `Papers.arxiv_2611_15369.pO_succ`, `Papers.arxiv_2611_15369.pO_lt_pO_succ_iff`, `Papers.arxiv_2611_15369.pO_succ_le_pO_iff` |
+| (3.13) (definition), (3.18), (3.19) | `Papers.arxiv_2611_15369.pO`, `Papers.arxiv_2611_15369.pO_succ`, `Papers.arxiv_2611_15369.pO_lt_pO_succ_iff`, `Papers.arxiv_2611_15369.pO_succ_le_pO_iff` |
 | Theorem 3.12 (mode), repaired | `Papers.arxiv_2611_15369.theorem_3_12_mode` |
 | Theorem 3.12 (mode), counterexample | `Papers.arxiv_2611_15369.theorem_3_12_mode_counterexample` |
 

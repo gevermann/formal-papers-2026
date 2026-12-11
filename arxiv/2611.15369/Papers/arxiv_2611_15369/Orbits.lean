@@ -174,7 +174,7 @@ theorem numOrbits_eq_card_fixedPoints [DecidableEq X] {α : X → X} (hα : Mono
     numOrbits α = Fintype.card {p // α p = p} := by
   rw [numOrbits_def, ← Nat.card_eq_fintype_card]
   symm
-  refine Nat.card_congr (Equiv.ofBijective (fun p ↦ Quotient.mk (orbitSetoid α) p.1) ⟨?_, ?_⟩)
+  refine Nat.card_congr (Equiv.ofBijective (fun p ↦ Quotient.mk (orbitSetoid α) p.val) ⟨?_, ?_⟩)
   · rintro ⟨p, hp⟩ ⟨q, hq⟩ h
     have h' : OrbitRel α p q := Quotient.exact h
     rw [orbitRel_iff_iterate_card hα, iterate_fixed hp, iterate_fixed hq] at h'
@@ -183,6 +183,7 @@ theorem numOrbits_eq_card_fixedPoints [DecidableEq X] {α : X → X} (hα : Mono
     induction x using Quotient.inductionOn with
     | h i =>
       refine ⟨⟨α^[Fintype.card X] i, iterate_card_isFixedPt hα i⟩, Quotient.sound ?_⟩
+      -- `(orbitSetoid α).r` is definitionally `OrbitRel α`.
       change OrbitRel α _ i
       rw [orbitRel_iff_iterate_card hα, iterate_fixed (iterate_card_isFixedPt hα i)]
 

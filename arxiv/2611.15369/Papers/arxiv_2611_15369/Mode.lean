@@ -14,7 +14,6 @@ public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Mathlib.Algebra.Order.Field.Basic
 public import Mathlib.Analysis.SpecialFunctions.Pow.Real
 public import Mathlib.Algebra.Group.Even
-public import Papers.arxiv_2611_15369.Counting
 import Mathlib.Algebra.Order.BigOperators.Ring.Finset
 import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.LinearCombination
@@ -31,7 +30,9 @@ Theorem 3.12 gives the distribution `p(n, k)` of the number of orbits of a rando
 `p(n, k) = 2k (n-1)(n-2)⋯(n-k+1) / ((n+1)(n+2)⋯(n+k))`, and then locates its mode. Here
 `pO n k` is the right-hand side of (3.13). We prove the recurrence (3.18) and the monotonicity
 criterion (3.19) for this formula, and show that the stated mode is off by one: the mode is the
-*least* `k` with `n ≤ 2k(k+1)`, i.e. `⌊(√(1+2n) + 1)/2⌋`, not `⌊(√(1+2n) - 1)/2⌋`.
+*least* `k` with `n ≤ 2k(k+1)`, i.e. `⌈(√(1+2n) - 1)/2⌉` (which equals `⌊(√(1+2n) + 1)/2⌋`
+when `1 + 2n` is not a perfect square, and gives the smaller of the two modes when `1 + 2n` is
+a perfect square), not `⌊(√(1+2n) - 1)/2⌋`.
 
 ## Main declarations
 
@@ -39,7 +40,7 @@ criterion (3.19) for this formula, and show that the stated mode is off by one: 
 - `pO_succ` (3.18) and `pO_lt_pO_succ_iff`, `pO_succ_le_pO_iff` (3.19).
 - `theorem_3_12_mode`: the corrected mode statement.
 - `theorem_3_12_mode_counterexample`: for `n = 5`, `⌊(√11 - 1)/2⌋ = 1`, `11` is not a square,
-  and yet `p(5, 2) > p(5, 1)`; also a direct count in `𝒪_5`.
+  and yet `p(5, 2) > p(5, 1)`.
 -/
 
 public section
@@ -72,7 +73,7 @@ theorem pO_succ (n k : ℕ) (hk : 1 ≤ k) :
 
 theorem prod_sub_pos {n k : ℕ} (hk : k ≤ n) : (0 : ℚ) < ∏ j ∈ range (k - 1), ((n : ℚ) - 1 - j) :=
   prod_pos fun j hj ↦ by
-    have : j + 2 ≤ n := by simp at hj; omega
+    have : j + 2 ≤ n := by simp only [mem_range] at hj; omega
     have : (j : ℚ) + 2 ≤ n := by exact_mod_cast this
     linarith
 

@@ -4,7 +4,7 @@ version: "v0.4"
 
 project:
   name: "arxiv-2611.15369"
-  description: "Lean 4 formalization of exact enumerative results on the monoids O_n of order-preserving and C_n of decreasing order-preserving full transformations (Higgins): |O_n| = C(2n-1, n-1), |C_n| = Catalan(n), convexity of orbits, the count and proportion of indecomposable elements of C_n, the total and mean number of orbits over C_n, and the recurrence and unimodality criterion for the fixed-point distribution of O_n (with a corrected mode)."
+  description: "Lean 4 formalization of exact enumerative results on the monoids O_n of order-preserving and C_n of decreasing order-preserving full transformations (Higgins): |O_n| = C(2n-1, n-1), |C_n| = Catalan(n), convexity of orbits, the count and proportion of indecomposable elements of C_n, the total and mean number of orbits over C_n, and the recurrence and unimodality criterion for formula (3.13) of the orbit-number distribution of O_n (with a corrected mode)."
   authors:
     - "Formal Papers Contributor"
   license: "Apache-2.0"

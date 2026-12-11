@@ -100,22 +100,21 @@ theorem valueSym_symSort {r n : ℕ} (s : Sym (Fin n) r) : valueSym (symSort s) 
 
 /-- **Section 2.** There are `C(r + n - 1, r)` order-preserving maps from an `r`-element chain
 into `X_n`. -/
-theorem card_monotone_fin (r n : ℕ) :
+theorem card_monotone_fin (r n : ℕ) (hn : 1 ≤ n) :
     #({f : Fin r → Fin n | ∀ i j, i ≤ j → f i ≤ f j} : Finset _) = (r + n - 1).choose r := by
-  rw [show r + n - 1 = Fintype.card (Fin n) + r - 1 by simp; omega,
+  rw [show r + n - 1 = Fintype.card (Fin n) + r - 1 by rw [Fintype.card_fin]; omega,
     ← Sym.card_sym_eq_choose, ← card_univ]
   refine card_nbij' valueSym symSort (fun _ _ ↦ mem_univ _) (fun s _ ↦ ?_) (fun f hf ↦ ?_)
     (fun s _ ↦ valueSym_symSort s)
   · simpa using fun i j h ↦ symSort_monotone s h
   · exact symSort_valueSym (by simpa [Monotone] using hf)
 
-/-- **Result 1.2.** `|𝒪_n| = C(2n - 1, n - 1)`. -/
-theorem result_1_2 (n : ℕ) : #(orderPres n) = (2 * n - 1).choose (n - 1) := by
-  rw [orderPres, card_monotone_fin]
-  rcases n with _ | n
-  · simp
-  · rw [show n + 1 + (n + 1) - 1 = 2 * (n + 1) - 1 by omega,
-      show 2 * (n + 1) - 1 = (n + 1) + (n + 1 - 1) by omega, Nat.choose_symm_add]
+/-- **Result 1.2.** For `n ≥ 1`, `|𝒪_n| = C(2n - 1, n - 1)`. -/
+theorem result_1_2 (n : ℕ) (hn : 1 ≤ n) : #(orderPres n) = (2 * n - 1).choose (n - 1) := by
+  rw [orderPres, card_monotone_fin n n hn]
+  obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' hn
+  rw [show m + 1 + (m + 1) - 1 = 2 * (m + 1) - 1 by omega,
+    show 2 * (m + 1) - 1 = (m + 1) + (m + 1 - 1) by omega, Nat.choose_symm_add]
 
 /-! ### Decreasing order-preserving maps as sequences -/
 
@@ -123,8 +122,9 @@ theorem result_1_2 (n : ℕ) : #(orderPres n) = (2 * n - 1).choose (n - 1) := by
 def toSeq {n : ℕ} (f : Fin n → Fin n) : List ℕ := List.ofFn fun i ↦ (f i : ℕ)
 
 /-- `l` is a weakly increasing sequence with `l[i] ≤ i` for all `i`. -/
-def IsDecSeq (l : List ℕ) : Prop :=
-  l.Pairwise (· ≤ ·) ∧ ∀ i a : ℕ, l[i]? = some a → a ≤ i
+structure IsDecSeq (l : List ℕ) : Prop where
+  pairwise : l.Pairwise (· ≤ ·)
+  le_index : ∀ i a : ℕ, l[i]? = some a → a ≤ i
 
 /-- The sequences of the members of `𝒞_n`. -/
 def decSeqs (n : ℕ) : Finset (List ℕ) := (decOrderPres n).image toSeq
@@ -166,9 +166,9 @@ theorem toSeq_getElem? {n : ℕ} (f : Fin n → Fin n) (i : Fin n) :
 theorem IsDecSeq.lt_of_mem_take {l : List ℕ} (hl : IsDecSeq l) {k a : ℕ}
     (ha : a ∈ l.take k) : a < k := by
   obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ha
-  have hik : i < k := by simp at hi; omega
-  have hil : i < l.length := by simp at hi; omega
-  have := hl.2 i l[i] (List.getElem?_eq_getElem hil)
+  have hik : i < k := by simp only [List.length_take] at hi; omega
+  have hil : i < l.length := by simp only [List.length_take] at hi; omega
+  have := hl.le_index i l[i] (List.getElem?_eq_getElem hil)
   simp only [List.getElem_take]
   omega
 
@@ -177,11 +177,11 @@ theorem IsDecSeq.le_of_mem_drop {l : List ℕ} (hl : IsDecSeq l) {k : ℕ} (hk :
   obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem ha
   have hkl : k < l.length := by
     by_contra h; rw [List.getElem?_eq_none (by omega)] at hk; cases hk
-  have hj' : k + j < l.length := by simp at hj; omega
+  have hj' : k + j < l.length := by simp only [List.length_drop] at hj; omega
   rw [List.getElem_drop]
   have hk' : l[k] = k := by rw [List.getElem?_eq_getElem hkl] at hk; exact Option.some_inj.mp hk
   calc k = l[k] := hk'.symm
-    _ ≤ l[k + j] := hl.1.rel_get_of_le (a := ⟨k, hkl⟩) (b := ⟨k + j, hj'⟩) (by simp)
+    _ ≤ l[k + j] := hl.pairwise.rel_get_of_le (a := ⟨k, hkl⟩) (b := ⟨k + j, hj'⟩) (by simp)
 
 /-- The right part `(lᵢ - k)_{i ≥ k}` of a sequence split at a fixed point `k`. -/
 def rightPart (k : ℕ) (l : List ℕ) : List ℕ := (l.drop k).map (· - k)
@@ -190,42 +190,42 @@ def rightPart (k : ℕ) (l : List ℕ) : List ℕ := (l.drop k).map (· - k)
 def glue (k : ℕ) (l r : List ℕ) : List ℕ := l ++ r.map (· + k)
 
 theorem isDecSeq_take {l : List ℕ} (hl : IsDecSeq l) (k : ℕ) : IsDecSeq (l.take k) := by
-  refine ⟨hl.1.sublist (List.take_sublist _ _), fun i a ha ↦ hl.2 i a ?_⟩
+  refine ⟨hl.pairwise.sublist (List.take_sublist _ _), fun i a ha ↦ hl.le_index i a ?_⟩
   rw [List.getElem?_take] at ha
   split_ifs at ha
   exact ha
 
 theorem isDecSeq_rightPart {l : List ℕ} (hl : IsDecSeq l) (k : ℕ) :
     IsDecSeq (rightPart k l) := by
-  refine ⟨(hl.1.sublist (List.drop_sublist _ _)).map _ fun a b h ↦ Nat.sub_le_sub_right h k,
+  refine ⟨(hl.pairwise.sublist (List.drop_sublist _ _)).map _ fun a b h ↦ Nat.sub_le_sub_right h k,
     fun j b hb ↦ ?_⟩
   simp only [rightPart, List.getElem?_map, List.getElem?_drop, Option.map_eq_some_iff] at hb
   obtain ⟨a, ha, rfl⟩ := hb
-  have := hl.2 _ _ ha
+  have := hl.le_index _ _ ha
   omega
 
 theorem isDecSeq_glue {l r : List ℕ} (hl : IsDecSeq l) (hr : IsDecSeq r) {k : ℕ}
     (hlen : l.length = k) : IsDecSeq (glue k l r) := by
   refine ⟨?_, fun i a ha ↦ ?_⟩
   · rw [glue, List.pairwise_append]
-    refine ⟨hl.1, hr.1.map _ fun a b h ↦ Nat.add_le_add_right h k, fun a ha b hb ↦ ?_⟩
+    refine ⟨hl.pairwise, hr.pairwise.map _ fun a b h ↦ Nat.add_le_add_right h k, fun a ha b hb ↦ ?_⟩
     have ha' : a < k := hl.lt_of_mem_take (k := k) (by rwa [← hlen, List.take_length])
     obtain ⟨c, -, rfl⟩ := List.mem_map.mp hb
     omega
   · rw [glue, List.getElem?_append] at ha
     split_ifs at ha with hi
-    · exact hl.2 i a ha
+    · exact hl.le_index i a ha
     · rw [List.getElem?_map, Option.map_eq_some_iff] at ha
       obtain ⟨c, hc, rfl⟩ := ha
-      have := hr.2 _ _ hc
+      have := hr.le_index _ _ hc
       omega
 
 theorem glue_getElem?_self {l r : List ℕ} (hr : IsDecSeq r) (hr0 : r ≠ []) {k : ℕ}
     (hlen : l.length = k) : (glue k l r)[k]? = some k := by
   obtain ⟨b, t, rfl⟩ := List.exists_cons_of_ne_nil hr0
-  have hb := hr.2 0 b (by simp)
+  have hb := hr.le_index 0 b (by simp)
   rw [glue, List.getElem?_append_right (by omega), hlen, Nat.sub_self]
-  simp
+  simp only [List.map_cons, List.getElem?_cons_zero, Option.some.injEq]
   omega
 
 theorem take_glue {l r : List ℕ} {k : ℕ} (hlen : l.length = k) : (glue k l r).take k = l := by
@@ -260,23 +260,27 @@ theorem card_split (n k : ℕ) (hk : k < n) (P : List ℕ → Prop) [DecidablePr
     #{l ∈ decSeqs n | l[k]? = some k ∧ P (rightPart k l)} =
       #(decSeqs k) * #{r ∈ decSeqs (n - k) | P r} := by
   rw [← card_product]
-  refine card_nbij' (fun l ↦ (l.take k, rightPart k l)) (fun p ↦ glue k p.1 p.2)
+  refine card_nbij' (fun l ↦ (l.take k, rightPart k l)) (fun p ↦ glue k p.fst p.snd)
     (fun l hl ↦ ?_) (fun p hp ↦ ?_) (fun l hl ↦ ?_) (fun p hp ↦ ?_)
   · simp only [mem_coe, mem_filter, mem_decSeqs] at hl
     obtain ⟨⟨hlen, hdec⟩, -, hP⟩ := hl
     simp only [mem_coe, mem_product, mem_filter, mem_decSeqs]
-    exact ⟨⟨by simp; omega, isDecSeq_take hdec k⟩,
+    exact ⟨⟨by rw [List.length_take]; omega, isDecSeq_take hdec k⟩,
       ⟨by rw [length_rightPart]; omega, isDecSeq_rightPart hdec k⟩, hP⟩
   · simp only [mem_coe, mem_product, mem_filter, mem_decSeqs] at hp
     obtain ⟨⟨h1, d1⟩, ⟨h2, d2⟩, hP⟩ := hp
     simp only [mem_coe, mem_filter, mem_decSeqs]
-    refine ⟨⟨by simp [glue]; omega, isDecSeq_glue d1 d2 h1⟩,
-      glue_getElem?_self d2 (by intro h; rw [h] at h2; simp at h2; omega) h1, ?_⟩
+    refine ⟨⟨by simp only [glue, List.length_append, List.length_map]; omega,
+        isDecSeq_glue d1 d2 h1⟩,
+      glue_getElem?_self d2 (by
+        intro h; rw [h] at h2; simp only [List.length_nil] at h2; omega) h1, ?_⟩
     rwa [rightPart_glue h1]
   · simp only [mem_coe, mem_filter, mem_decSeqs] at hl
-    exact glue_take_rightPart hl.1.2 hl.2.1
+    obtain ⟨⟨-, hdec⟩, hk', -⟩ := hl
+    exact glue_take_rightPart hdec hk'
   · simp only [mem_coe, mem_product, mem_filter, mem_decSeqs] at hp
-    exact Prod.ext (take_glue hp.1.1) (rightPart_glue hp.1.1)
+    obtain ⟨⟨h1, -⟩, -, -⟩ := hp
+    exact Prod.ext (take_glue h1) (rightPart_glue h1)
 
 open scoped Classical in
 /-- The sequences of indecomposable members of `𝒞_n`: no fixed point other than `0`. -/
@@ -301,7 +305,7 @@ theorem card_indecSeqs_succ (m : ℕ) : #(indecSeqs (m + 1)) = #(decSeqs m) := b
     refine ⟨⟨by simp [hlen], List.pairwise_cons.mpr ⟨fun _ _ ↦ Nat.zero_le _, hs⟩,
       fun i a ha ↦ ?_⟩, fun j hj ha ↦ ?_⟩
     · rcases i with _ | i
-      · simp at ha; omega
+      · simp only [List.getElem?_cons_zero, Option.some.injEq] at ha; omega
       · simp only [List.getElem?_cons_succ] at ha
         have := hd i a ha
         omega
@@ -323,14 +327,15 @@ theorem getElem?_zero_of_mem_decSeqs {n : ℕ} {l : List ℕ} (hl : l ∈ decSeq
   obtain ⟨a, t, rfl⟩ : ∃ a t, l = a :: t :=
     List.exists_cons_of_ne_nil (by rintro rfl; simp at hlen)
   have := hd 0 a (by simp)
-  simp; omega
+  simp only [List.getElem?_cons_zero, Option.some.injEq]
+  omega
 
 /-- The last fixed point of a sequence. -/
 def lastFix (l : List ℕ) : ℕ := ({k ∈ range l.length | l[k]? = some k} : Finset ℕ).sup id
 
 theorem lastFix_spec {n : ℕ} {l : List ℕ} (hl : l ∈ decSeqs (n + 1)) {k : ℕ} :
     lastFix l = k ↔ l[k]? = some k ∧ ∀ j, k < j → l[j]? ≠ some j := by
-  have hlen := (mem_decSeqs.mp hl).1
+  have hlen := (mem_decSeqs.mp hl).left
   set S : Finset ℕ := {k ∈ range l.length | l[k]? = some k}
   have hmemS : ∀ j, j ∈ S ↔ l[j]? = some j := by
     intro j
@@ -356,11 +361,11 @@ theorem lastFix_spec {n : ℕ} {l : List ℕ} (hl : l ∈ decSeqs (n + 1)) {k : 
     exact hk' m (by omega) ((hmemS m).mp hmS)
 
 theorem lastFix_lt {n : ℕ} {l : List ℕ} (hl : l ∈ decSeqs (n + 1)) : lastFix l < n + 1 := by
-  have hlen := (mem_decSeqs.mp hl).1
+  have hlen := (mem_decSeqs.mp hl).left
   have h := (lastFix_spec hl).mp rfl
   by_contra hge
   rw [List.getElem?_eq_none (by omega)] at h
-  exact absurd h.1 (by simp)
+  exact absurd h.left (by simp)
 
 /-- No fixed point after `k` in `l` iff no fixed point after `0` in the right part. -/
 theorem noFix_iff_rightPart {l : List ℕ} (hl : IsDecSeq l) {k : ℕ} (hk : l[k]? = some k) :
@@ -398,9 +403,9 @@ theorem card_decOrderPres_succ (n : ℕ) :
     rw [lastFix_spec hl]
     constructor
     · rintro ⟨h1, h2⟩
-      exact ⟨h1, (noFix_iff_rightPart (mem_decSeqs.mp hl).2 h1).mp h2⟩
+      exact ⟨h1, (noFix_iff_rightPart (mem_decSeqs.mp hl).right h1).mp h2⟩
     · rintro ⟨h1, h2⟩
-      exact ⟨h1, (noFix_iff_rightPart (mem_decSeqs.mp hl).2 h1).mpr h2⟩
+      exact ⟨h1, (noFix_iff_rightPart (mem_decSeqs.mp hl).right h1).mpr h2⟩
   rw [hfib]
   refine (card_split (n + 1) k hk (fun r ↦ ∀ j, 0 < j → r[j]? ≠ some j)).trans ?_
   rw [card_decSeqs, show n + 1 - k = (n - k) + 1 by omega, ← card_decSeqs (n - k),
@@ -418,7 +423,7 @@ theorem theorem_3_1 (n : ℕ) : #(decOrderPres n) = catalan n := by
       ext l
       simp only [mem_decSeqs, mem_singleton, List.length_eq_zero_iff]
       constructor
-      · exact fun h ↦ h.1
+      · exact fun h ↦ h.left
       · rintro rfl; exact ⟨rfl, List.Pairwise.nil, fun i a h ↦ by simp at h⟩
     · rw [card_decOrderPres_succ, catalan_succ, ← Fin.sum_univ_eq_sum_range
         (fun k ↦ #(decOrderPres k) * #(decOrderPres (n - k)))]
@@ -452,7 +457,7 @@ theorem card_indecomposable_decOrderPres (n : ℕ) :
     card_image_of_injective _ toSeq_injective]
   congr 1
   refine filter_congr fun f hf ↦ ?_
-  have hmono := (mem_decOrderPres.mp hf).1
+  have hmono := (mem_decOrderPres.mp hf).left
   have h0 : (toSeq f)[0]? = some 0 :=
     getElem?_zero_of_mem_decSeqs (mem_image_of_mem toSeq hf)
   rw [numOrbits_eq_card_fix hmono, card_fix_eq]
@@ -463,7 +468,7 @@ theorem card_indecomposable_decOrderPres (n : ℕ) :
     have hjmem : j ∈ ({k ∈ range (n + 1) | (toSeq f)[k]? = some k} : Finset ℕ) := by
       simp only [mem_filter, mem_range, hfix, and_true]
       by_contra hjn
-      rw [List.getElem?_eq_none (by simp [toSeq]; omega)] at hfix
+      rw [List.getElem?_eq_none (by rw [toSeq, List.length_ofFn]; omega)] at hfix
       cases hfix
     obtain ⟨a, ha⟩ := card_eq_one.mp h
     have := (ha ▸ hjmem : j ∈ ({a} : Finset ℕ))
@@ -474,7 +479,7 @@ theorem card_indecomposable_decOrderPres (n : ℕ) :
     refine ⟨0, eq_singleton_iff_unique_mem.mpr ⟨h0mem, fun j hj ↦ ?_⟩⟩
     simp only [mem_filter] at hj
     by_contra hj0
-    exact h j (Nat.pos_of_ne_zero hj0) hj.2
+    exact h j (Nat.pos_of_ne_zero hj0) hj.right
 
 theorem succ_mul_catalan_succ (n : ℕ) :
     (n + 2) * catalan (n + 1) = 2 * (2 * n + 1) * catalan n := by
@@ -519,7 +524,7 @@ theorem sum_numOrbits_decOrderPres (n : ℕ) :
       ∑ l ∈ decSeqs n, #{k ∈ range n | l[k]? = some k} := by
     rw [decSeqs, sum_image fun f _ g _ h ↦ toSeq_injective h]
     refine sum_congr rfl fun f hf ↦ ?_
-    rw [numOrbits_eq_card_fix (mem_decOrderPres.mp hf).1, card_fix_eq]
+    rw [numOrbits_eq_card_fix (mem_decOrderPres.mp hf).left, card_fix_eq]
   rw [hsum]
   simp only [card_filter]
   rw [sum_comm]

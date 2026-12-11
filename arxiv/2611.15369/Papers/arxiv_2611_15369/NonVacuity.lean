@@ -10,6 +10,7 @@ module
    authors is implied. See README.md.
 -/
 
+public import Papers.arxiv_2611_15369.Counting
 public import Papers.arxiv_2611_15369.Mode
 
 /-!
