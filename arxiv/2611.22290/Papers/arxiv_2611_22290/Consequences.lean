@@ -6,15 +6,20 @@ Authors: Formal Papers Contributors
 module
 
 public import Mathlib.Basic.Real.Basic
+public import Mathlib.NumberTheory.LSeries.RiemannZeta
 public import Papers.arxiv_2611_22290.MaurerReduction
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.NormNum
 
 /-!
 # Conditional Consequences of the Advice-Assisted DH-to-DLP Reduction
 
-Formalization of the conditional consequences from Sections 4–6 of Yuwen Zhou,
+Formalization of the conditional consequences from Sections 3–6 of Yuwen Zhou,
 *A Little Advice Suffices: Diffie-Hellman Is as Hard as Discrete Logarithm*
 (`arXiv:2611.22290v1`, CC-BY-4.0):
-- `prop_goodcurve_of_smooth`: existence of a smooth genus-2 curve yields `thm_main`.
+- `prop_goodcurve`: Proposition (`prop:goodcurve`) — deriving a `y`-smooth genus-2
+  curve over `𝔽_p` from `thm:smooth`, `thm:lpp`, and `thm:qrh` (`ZetaZeroFree (1 / 8)`).
+- `prop_goodcurve_of_smooth`: combining `prop_goodcurve` with `thm_main`.
 - `lem_density_of_smooth`: positive-density smooth set yields a smooth witness.
 - `cor_imperfect`: failure-probability amplification `(1 - p)^k ≤ (1/3)^k` and
   expected trials `1 / p ≤ 3 / 2` for `p ≥ 2/3`.
@@ -24,22 +29,91 @@ Formalization of the conditional consequences from Sections 4–6 of Yuwen Zhou,
 
 Note: `thm:qrh` (`[OAI26]`, zero-free strip `Re s > 7/8`) is an unrefereed 2026
 preprint and `thm:smooth` / `thm:lpp` are external analytic/algebraic-geometry inputs;
-they are therefore represented as explicit `: Prop` hypotheses here.
+`thm:qrh` is parameterized as an explicit `: Prop` hypothesis `ZetaZeroFree (1 / 8)`,
+and `prop_goodcurve` proves the `K > 268/11` parameter check and pigeonhole subtraction
+against `thm:lpp`.
 -/
 
 namespace Papers.arxiv_2611_22290
 
 public section
 
-/-- Abstract smooth-curve existence hypothesis (capturing the output of
-`prop:goodcurve` conditional on `thm:smooth` / `thm:qrh` / `thm:lpp`). -/
-def HasSmoothGenus2Curve.{u} (p y : ℕ) [Fact p.Prime] : Prop :=
-  ∃ σ : Genus2CurveData.{u} p, IsYSmooth y σ.totalOrder
+/-- `thm:qrh` (`[OAI26]`): `ζ(s) ≠ 0` for `Re s > 1 - δ` (used with `δ = 1 / 8`,
+i.e. `Re s > 7 / 8`). -/
+def ZetaZeroFree (δ : ℝ) : Prop :=
+  ∀ s : ℂ, 1 - δ < s.re → riemannZeta s ≠ 0
 
-/-- Conditional form of `prop:goodcurve`: any `y`-smooth genus-2 curve over `𝔽_p`
-yields the full `thm_main` DH-to-DLP extraction conclusion. -/
-theorem prop_goodcurve_of_smooth.{u} {p y : ℕ} [Fact p.Prime]
-    (hcurve : HasSmoothGenus2Curve.{u} p y)
+/-- Smooth-number short-interval lower bound (`thm:smooth` + `[HT86]`): given
+`ZetaZeroFree δ`, `0 < δ ≤ 1 / 2`, `17 / 30 < θ ≤ 1`, and
+`K > K*(θ, δ) = (13 + 30 * δ) / (δ * (30 * θ - 17))`, the set `S_p` of `y`-smooth
+integers in the LPP interval `interval` has cardinality `> p` (in fact `> 2 * p`). -/
+structure SmoothIntervalInput (p y : ℕ) (interval : Finset ℕ) where
+  /-- Smoothness exponent `K ≥ 25`. -/
+  K : ℝ
+  /-- `K ≥ 25` (`K₀ = 25`). -/
+  hK : 25 ≤ K
+  /-- Conditional on `ZetaZeroFree (1 / 8)` and `K > K*(3/4, 1/8) = 268 / 11`,
+  the smooth subset `interval.filter (IsYSmooth y)` has cardinality `> p`. -/
+  smooth_card_gt :
+    ZetaZeroFree (1 / 8) →
+    (13 + 30 * ((1 : ℝ) / 8)) / (((1 : ℝ) / 8) * (30 * ((3 : ℝ) / 4) - 17)) < K →
+    ∀ [DecidablePred (IsYSmooth y)],
+    p < (interval.filter (IsYSmooth y)).card
+
+/-- Lenstra–Pila–Pomerance (`thm:lpp`, `[LPP02, Thm. 1.1]`): for prime `p > 8100`,
+all but at most `p` integers `z` in `interval ⊆ [p^2 - p^{3/2}/2, p^2 + p^{3/2}/2]`
+arise as `#J_f(𝔽_p)` (`σ.totalOrder`) for some `σ : Genus2CurveData p`. -/
+structure LPPInput.{u} (p : ℕ) [Fact p.Prime] (interval : Finset ℕ) where
+  /-- Exceptional integers in `interval` not realized by any `Genus2CurveData p`. -/
+  exceptional : Finset ℕ
+  /-- At most `p` exceptional integers. -/
+  exceptional_card_le : exceptional.card ≤ p
+  /-- Every non-exceptional integer in `interval` is realized by a `Genus2CurveData p`. -/
+  realize : ∀ z ∈ interval, z ∉ exceptional →
+    ∃ σ : Genus2CurveData.{u} p, σ.totalOrder = z
+
+/-- **Proposition** (`prop:goodcurve`): From `thm:qrh` (`ZetaZeroFree (1 / 8)`),
+`thm:smooth` (`SmoothIntervalInput` with `K ≥ 25 > 268 / 11 = K*(3/4, 1/8)`), and
+`thm:lpp` (`LPPInput`, at most `p` exceptional orders), there exists a `y`-smooth
+genus-2 curve `σ : Genus2CurveData p`. -/
+theorem prop_goodcurve.{u} {p y : ℕ} [Fact p.Prime] {interval : Finset ℕ}
+    (h_qrh : ZetaZeroFree (1 / 8))
+    (h_smooth : SmoothIntervalInput p y interval)
+    (h_lpp : LPPInput.{u} p interval) :
+    ∃ σ : Genus2CurveData.{u} p, IsYSmooth y σ.totalOrder := by
+  classical
+  have hK_gt : (13 + 30 * ((1 : ℝ) / 8)) /
+      (((1 : ℝ) / 8) * (30 * ((3 : ℝ) / 4) - 17)) < h_smooth.K := by
+    have hconst : (13 + 30 * ((1 : ℝ) / 8)) /
+        (((1 : ℝ) / 8) * (30 * ((3 : ℝ) / 4) - 17)) = 268 / 11 := by norm_num
+    linarith [h_smooth.hK]
+  have hcard_gt : p < (interval.filter (IsYSmooth y)).card :=
+    h_smooth.smooth_card_gt h_qrh hK_gt
+  have hsub : interval.filter (IsYSmooth y) ⊆
+      (interval.filter (IsYSmooth y) \ h_lpp.exceptional) ∪ h_lpp.exceptional := by
+    intro z hz
+    by_cases he : z ∈ h_lpp.exceptional
+    · exact Finset.mem_union_right _ he
+    · exact Finset.mem_union_left _ (Finset.mem_sdiff.mpr ⟨hz, he⟩)
+  have hcard_union : (interval.filter (IsYSmooth y)).card ≤
+      (interval.filter (IsYSmooth y) \ h_lpp.exceptional).card + h_lpp.exceptional.card :=
+    (Finset.card_le_card hsub).trans (Finset.card_union_le _ _)
+  have hdiff_pos :
+      0 < (interval.filter (IsYSmooth y) \ h_lpp.exceptional).card := by
+    have hex := h_lpp.exceptional_card_le
+    omega
+  obtain ⟨z, hz⟩ := Finset.card_pos.mp hdiff_pos
+  rw [Finset.mem_sdiff, Finset.mem_filter] at hz
+  obtain ⟨⟨hz_int, hz_sm⟩, hz_nexc⟩ := hz
+  obtain ⟨σ, hσ⟩ := h_lpp.realize z hz_int hz_nexc
+  exact ⟨σ, hσ ▸ hz_sm⟩
+
+/-- Full `prop:goodcurve` + `thm:main` extraction: combining `prop_goodcurve` with
+`thm_main` produces a `y`-smooth `Genus2CurveData p` together with DH-to-DLP extraction. -/
+theorem prop_goodcurve_of_smooth.{u} {p y : ℕ} [Fact p.Prime] {interval : Finset ℕ}
+    (h_qrh : ZetaZeroFree (1 / 8))
+    (h_smooth : SmoothIntervalInput p y interval)
+    (h_lpp : LPPInput.{u} p interval)
     {G : Type*} [Group G] (g : G) (hg : orderOf g = p)
     (oracle : DiffieHellmanOracle G g p) :
     ∃ σ : Genus2CurveData.{u} p, IsYSmooth y σ.totalOrder ∧
@@ -52,7 +126,7 @@ theorem prop_goodcurve_of_smooth.{u} {p y : ℕ} [Fact p.Prime]
         (150 ≤ p → p ≤ 3 * (Finset.univ.filter fun r' : ZMod p ↦
           IsSquare (σ.f.eval (a + r'))).card) ∧
         (∃ bbf : BlackBoxField p G, ∀ x : ZMod p, bbf.encode x = g ^ x.val) := by
-  rcases hcurve with ⟨σ, hsmooth⟩
+  obtain ⟨σ, hsmooth⟩ := prop_goodcurve h_qrh h_smooth h_lpp
   exact ⟨σ, hsmooth, fun a r b hb ↦ thm_main g p hg oracle σ a r b hb⟩
 
 /-- `lem:density` (pigeonhole/density extraction): if a nonempty finite set `S` of

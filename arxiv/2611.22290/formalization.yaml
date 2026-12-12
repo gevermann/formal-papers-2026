@@ -47,7 +47,7 @@ automation:
 status:
   sorry_count: 0
   sorry_in_definitions: 0
-  scope: "partial: formalizes the algebraic reduction (black-box field extraction, hidden Pohlig-Hellman, Sylow CRT Maurer reduction, Theorem 1, and conditional consequences); external analytic inputs (thm:smooth, thm:lpp, and the unrefereed 2026 preprint thm:qrh) are parameterized as explicit hypotheses."
+  scope: "partial: formalizes the algebraic reduction (black-box field extraction, hidden Pohlig-Hellman, Sylow CRT Maurer reduction, Theorem 1, prop:goodcurve derivation, and conditional consequences); external analytic inputs (thm:smooth, thm:lpp, and the unrefereed 2026 preprint thm:qrh) are parameterized as explicit hypotheses."
   main_results:
     - declaration: "Papers.arxiv_2611_22290.lem_dh_bbf"
       file: "Papers/arxiv_2611_22290/BlackBoxField.lean"
@@ -57,6 +57,9 @@ status:
       sorry_count: 0
     - declaration: "Papers.arxiv_2611_22290.thm_main"
       file: "Papers/arxiv_2611_22290/MaurerReduction.lean"
+      sorry_count: 0
+    - declaration: "Papers.arxiv_2611_22290.prop_goodcurve"
+      file: "Papers/arxiv_2611_22290/Consequences.lean"
       sorry_count: 0
     - declaration: "Papers.arxiv_2611_22290.prop_goodcurve_of_smooth"
       file: "Papers/arxiv_2611_22290/Consequences.lean"

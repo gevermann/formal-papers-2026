@@ -13,8 +13,8 @@
 
 This is a **partial formalization** covering the algebraic reduction and its conditional consequences:
 
-- **Formalized in full:** Black-box field arithmetic from a Diffie–Hellman oracle (`lem:dh-bbf`), Hidden Pohlig–Hellman algorithm in abelian $q$-groups (`lem:ph`), Sylow CRT and Maurer's genus-2 Jacobian reduction (`thm:main` / Theorem 1), conditional smooth-curve and density consequences (`prop:goodcurve`, `lem:density`), imperfect-oracle amplification and expected-time bound (`cor:imperfect`), composite-order CRT reduction (`thm:char`), black-box field corollary (`cor:bbf`), and non-degenerate joint witnesses (`NonVacuity.lean`).
-- **Parameterized as explicit hypotheses:** The external analytic number theory and algebraic geometry inputs (`thm:smooth`, `thm:lpp`, and the unrefereed 2026 preprint `thm:qrh` on the zero-free strip $\operatorname{Re} s > 7/8$) are not formalized from first principles and are instead represented via explicit hypothesis predicates (`HasSmoothGenus2Curve`, `Genus2CurveData`).
+- **Formalized in full:** Black-box field arithmetic from a Diffie–Hellman oracle (`lem:dh-bbf`), Hidden Pohlig–Hellman algorithm in abelian $q$-groups (`lem:ph`), Sylow CRT and Maurer's genus-2 Jacobian reduction (`thm:main` / Theorem 1), `prop:goodcurve` (`prop_goodcurve` / `prop_goodcurve_of_smooth`, proving $K > 268/11$ and the pigeonhole subtraction against `thm:lpp`), density extraction (`lem:density`), imperfect-oracle amplification and expected-time bound (`cor:imperfect`), composite-order CRT reduction (`thm:char`), black-box field corollary (`cor:bbf`), and non-degenerate joint witnesses (`NonVacuity.lean`).
+- **Parameterized as explicit hypotheses:** The unrefereed 2026 preprint `thm:qrh` (`ZetaZeroFree (1 / 8)`, zero-free strip $\operatorname{Re} s > 7/8$) and external analytic/algebraic-geometry inputs (`thm:smooth` via `SmoothIntervalInput`, `thm:lpp` via `LPPInput`) are represented as explicit hypothesis parameters rather than axioms.
 
 ## Main Results
 
@@ -23,7 +23,8 @@ This is a **partial formalization** covering the algebraic reduction and its con
 | Lemma 2 (`lem:dh-bbf`) | `Papers.arxiv_2611_22290.lem_dh_bbf` | [`BlackBoxField.lean`](Papers/arxiv_2611_22290/BlackBoxField.lean) |
 | Hidden Pohlig–Hellman (`lem:ph`) | `Papers.arxiv_2611_22290.lem_ph` | [`HiddenPohligHellman.lean`](Papers/arxiv_2611_22290/HiddenPohligHellman.lean) |
 | Theorem 1 (`thm:main`) | `Papers.arxiv_2611_22290.thm_main` | [`MaurerReduction.lean`](Papers/arxiv_2611_22290/MaurerReduction.lean) |
-| Proposition (`prop:goodcurve`) | `Papers.arxiv_2611_22290.prop_goodcurve_of_smooth` | [`Consequences.lean`](Papers/arxiv_2611_22290/Consequences.lean) |
+| Proposition (`prop:goodcurve`) | `Papers.arxiv_2611_22290.prop_goodcurve` | [`Consequences.lean`](Papers/arxiv_2611_22290/Consequences.lean) |
+| Proposition (`prop:goodcurve` + `thm:main`) | `Papers.arxiv_2611_22290.prop_goodcurve_of_smooth` | [`Consequences.lean`](Papers/arxiv_2611_22290/Consequences.lean) |
 | Lemma (`lem:density`) | `Papers.arxiv_2611_22290.lem_density_of_smooth` | [`Consequences.lean`](Papers/arxiv_2611_22290/Consequences.lean) |
 | Corollary (`cor:imperfect`) | `Papers.arxiv_2611_22290.cor_imperfect` | [`Consequences.lean`](Papers/arxiv_2611_22290/Consequences.lean) |
 | Theorem (`thm:char`) | `Papers.arxiv_2611_22290.thm_char_crt` | [`Consequences.lean`](Papers/arxiv_2611_22290/Consequences.lean) |
