@@ -25,6 +25,8 @@ import Mathlib.Tactic.Ring
 # One-Way Functions from Non-Trivial Public-Coin ZK (Section 4)
 
 Formalizes Section 4 of Chakraborty, Hulett, Khurana, and Tomer (`arXiv:2602.17651v1`):
+- `lem_zk_p_tilde_good`: Lemma 5 — `P[m_i' not okay] ≤ 1 / (16 * k * p) + exp (-n)`
+- `lem_zk_dist_catch_good`: Lemma 7 — `P[¬R_i ∧ m_i very good] ≤ 1 / (16 * k * p)`
 - `lem_zk_dist_sim_prob`: Lemma 6 — `P_sim[D(x, τ) = 1] ≤ 1 / (4 * p)` via `Hyb_0..Hyb_k`
 - `clm_zk_hyb_1` & `clm_zk_hyb_2`: Claims 3 and 4 — proved from `Hyb_i^1`/`Hyb_i^2`
   event decompositions
@@ -67,6 +69,98 @@ lemma eventProb_split {Ω : Type*} [Fintype Ω] (μ : FinDist Ω)
   simp only [eventProb, ← Finset.sum_add_distrib]
   refine Finset.sum_congr rfl fun ω _ ↦ ?_
   by_cases hE : E ω <;> by_cases hR : R ω <;> simp [hE, hR]
+
+/-- Event-union bound on a finite probability space: if `E ⊆ A ∪ B` pointwise, then
+`eventProb μ E ≤ eventProb μ A + eventProb μ B`. -/
+lemma eventProb_union_le {Ω : Type*} [Fintype Ω] (μ : FinDist Ω)
+    (E A B : Ω → Prop) [DecidablePred E] [DecidablePred A] [DecidablePred B]
+    (hcover : ∀ ω, E ω → A ω ∨ B ω) :
+    eventProb μ E ≤ eventProb μ A + eventProb μ B := by
+  classical
+  have h1 : eventProb μ E ≤ eventProb μ (fun ω ↦ A ω ∨ B ω) :=
+    eventProb_mono μ E (fun ω ↦ A ω ∨ B ω) hcover
+  have h2 : eventProb μ (fun ω ↦ A ω ∨ B ω) ≤ eventProb μ A + eventProb μ B := by
+    simp only [eventProb, ← Finset.sum_add_distrib]
+    refine Finset.sum_le_sum fun ω _ ↦ ?_
+    by_cases hA : A ω <;> by_cases hB : B ω <;> simp [hA, hB, μ.nonneg ω]
+  linarith
+
+/-- Prover `P̃` (`lem:zk-p-tilde-good`) bad-event data for round `i`. -/
+structure PTildeGoodData (Ω : Type*) [Fintype Ω] (k n : ℕ) (p : ℝ) where
+  /-- Probability space `Hyb_i^2`. -/
+  dist : FinDist Ω
+  /-- Event that `m_i'` output by `P̃` is "okay". -/
+  okay' : Ω → Prop
+  /-- Bad event 1: at least one of the `16 * k * n * p` calls to `Est` errs by `> 1 / p_Est`. -/
+  estFail : Ω → Prop
+  /-- Bad event 2: none of the `16 * k * n * p` independent samples is "good". -/
+  noGoodSampled : Ω → Prop
+  /-- Decidability instances. -/
+  [decOkay' : DecidablePred okay']
+  [decEstFail : DecidablePred estFail]
+  [decNoGood : DecidablePred noGoodSampled]
+  /-- If neither bad event occurs, `P̃` outputs an "okay" message. -/
+  hcover : ∀ ω, ¬okay' ω → estFail ω ∨ noGoodSampled ω
+  /-- Union bound over `16 * k * n * p` `Est` calls (`lem:zk-est-error`):
+  `P[estFail] ≤ 1 / (16 * k * p)`. -/
+  hest_bound : eventProb dist estFail ≤ 1 / (16 * (k : ℝ) * p)
+  /-- Geometric tail bound (`(1 - 1 / (16 * k * p))^(16 * k * n * p) ≤ exp (-n)`). -/
+  hsample_bound : eventProb dist noGoodSampled ≤ Real.exp (-(n : ℝ))
+
+attribute [instance] PTildeGoodData.decOkay' PTildeGoodData.decEstFail
+  PTildeGoodData.decNoGood
+
+/-- **Lemma** (`lem:zk-p-tilde-good`): If `P̃` samples `m_i'`, then `m_i'` fails to be "okay"
+with probability at most `1 / (16 * k * p) + exp (-n)`. -/
+theorem lem_zk_p_tilde_good {Ω : Type*} [Fintype Ω] {k n : ℕ} {p : ℝ}
+    (D : PTildeGoodData Ω k n p) :
+    eventProb D.dist (fun ω ↦ ¬D.okay' ω) ≤
+      1 / (16 * (k : ℝ) * p) + Real.exp (-(n : ℝ)) := by
+  have hu := eventProb_union_le D.dist (fun ω ↦ ¬D.okay' ω) D.estFail D.noGoodSampled D.hcover
+  linarith [D.hest_bound, D.hsample_bound]
+
+/-- Distinguisher `D` (`lem:zk-dist-catch-good`) bad-event data for round `i`. -/
+structure DistCatchGoodData (Ω : Type*) [Fintype Ω] (k : ℕ) (p pEst : ℝ) where
+  /-- Probability space `Hyb_i^2`. -/
+  dist : FinDist Ω
+  /-- Event `R_i` (`D` outputs 1 in or before round `i`). -/
+  rCurr : Ω → Prop
+  /-- Event that `m_i` in `τ` is "very good". -/
+  veryGood : Ω → Prop
+  /-- Bad event 1: at least one of the `8 * k * n * p + 1` `Est` calls errs by `> 1 / p_Est`. -/
+  distEstFail : Ω → Prop
+  /-- Bad event 2: `count ≥ n` despite accurate `Est` (Chernoff bound). -/
+  countExceeds : Ω → Prop
+  /-- Decidability instances. -/
+  [decRCurr : DecidablePred rCurr]
+  [decVeryGood : DecidablePred veryGood]
+  [decDistEstFail : DecidablePred distEstFail]
+  [decCountExceeds : DecidablePred countExceeds]
+  /-- If `m_i` is "very good" and `D` fails to output `1`, one of the two bad events occurred. -/
+  hcover : ∀ ω, ¬rCurr ω ∧ veryGood ω → distEstFail ω ∨ countExceeds ω
+  /-- Union bound over `8 * k * n * p + 1` `Est` calls:
+  `P[distEstFail] ≤ 1 / (32 * k * p) + 1 / p_Est`. -/
+  hest_bound : eventProb dist distEstFail ≤ 1 / (32 * (k : ℝ) * p) + 1 / pEst
+  /-- Multiplicative Chernoff bound (`exp (-n / 24) ≤ 1 / p_Est` for large `n`). -/
+  hchernoff_bound : eventProb dist countExceeds ≤ 1 / pEst
+  /-- Parameter slack: `1 / (32 * k * p) + 2 / p_Est ≤ 1 / (16 * k * p)`. -/
+  hslack : 1 / (32 * (k : ℝ) * p) + 2 / pEst ≤ 1 / (16 * (k : ℝ) * p)
+
+attribute [instance] DistCatchGoodData.decRCurr DistCatchGoodData.decVeryGood
+  DistCatchGoodData.decDistEstFail DistCatchGoodData.decCountExceeds
+
+/-- **Lemma** (`lem:zk-dist-catch-good`): If `m_i` is "very good", then `D` fails to catch
+it in round `i` (`¬R_i ∧ m_i very good`) with probability at most `1 / (16 * k * p)`. -/
+theorem lem_zk_dist_catch_good {Ω : Type*} [Fintype Ω] {k : ℕ} {p pEst : ℝ}
+    (D : DistCatchGoodData Ω k p pEst) :
+    eventProb D.dist (fun ω ↦ ¬D.rCurr ω ∧ D.veryGood ω) ≤ 1 / (16 * (k : ℝ) * p) := by
+  have hu := eventProb_union_le D.dist
+    (fun ω ↦ ¬D.rCurr ω ∧ D.veryGood ω) D.distEstFail D.countExceeds D.hcover
+  have hle : eventProb D.dist D.distEstFail + eventProb D.dist D.countExceeds ≤
+      1 / (16 * (k : ℝ) * p) := by
+    have htwo : 2 / pEst = 1 / pEst + 1 / pEst := by ring
+    linarith [D.hest_bound, D.hchernoff_bound, D.hslack]
+  exact hu.trans hle
 
 /-- Hybrid transcript distributions `Hyb_0, …, Hyb_k` for Lemma 6 (`lem:zk-dist-sim-prob`). -/
 structure SimHybridData (Ω : Type*) [Fintype Ω] (k : ℕ) (p : ℝ) where
@@ -141,8 +235,10 @@ theorem lem_zk_dist_sim_prob {Ω : Type*} [Fintype Ω] {k : ℕ} (hk : 1 ≤ k) 
 
 /-! ### Claims 2, 3, 4 and Hybrid Telescoping (Section 4.3) -/
 
-/-- Round-`i` hybrid space `Hyb_i^2` with transcripts `τ`, `τ'` and catch events `R_{i-1} ⊆ R_i`. -/
-structure RoundHybridSpace (Ω : Type*) [Fintype Ω] (k : ℕ) (p : ℝ) where
+/-- Round-`i` hybrid space `Hyb_i^2` with transcripts `τ`, `τ'` and catch events `R_{i-1} ⊆ R_i`.
+When `¬isVerifierRound`, the bounds for `¬R_i ∧ veryGood` and `¬okay'` are proved via
+`lem_zk_dist_catch_good` and `lem_zk_p_tilde_good`. -/
+structure RoundHybridSpace (Ω : Type*) [Fintype Ω] (k n : ℕ) (p pEst : ℝ) where
   /-- Joint distribution of `(τ, τ')` in `Hyb_i^2`. -/
   dist : FinDist Ω
   /-- Event `Ver(x, τ) = 0`. -/
@@ -164,7 +260,7 @@ structure RoundHybridSpace (Ω : Type*) [Fintype Ω] (k : ℕ) (p : ℝ) where
   /-- Monotonicity `R_{i-1} ⊆ R_i`. -/
   hR_mono : ∀ ω, rPrev ω → rCurr ω
   /-- Either `i` is a verifier round (`τ` and `τ'` agree on `Ver = 0 ∧ ¬R_i`) or a prover
-  round bounded via `lem:zk-dist-catch-good`, `lem:zk-p-tilde-good`, and `p_Est`. -/
+  round bounded via `lem_zk_dist_catch_good`, `lem_zk_p_tilde_good`, and `p_Est`. -/
   isVerifierRound : Prop
   /-- Verifier-round invariance: `P[Ver(τ')=0 ∧ ¬R_i] = P[Ver(τ)=0 ∧ ¬R_i]`. -/
   hver_round : isVerifierRound →
@@ -178,21 +274,20 @@ structure RoundHybridSpace (Ω : Type*) [Fintype Ω] (k : ℕ) (p : ℝ) where
   [decVeryGood : DecidablePred veryGood]
   /-- Decidability instance for `okay'`. -/
   [decOkay' : DecidablePred okay']
-  /-- `Est` additive error bound `4 / p_Est` + `e^{-n}`. -/
-  estErr : ℝ
-  /-- `lem:zk-dist-catch-good`: `P[¬R_i ∧ m_i very good] ≤ 1 / (16 * k * p)`. -/
-  hcatch_good : ¬isVerifierRound →
-    eventProb dist (fun ω ↦ ¬rCurr ω ∧ veryGood ω) ≤ 1 / (16 * (k : ℝ) * p)
-  /-- `lem:zk-p-tilde-good`: `P[¬(m_i' okay)] ≤ 1 / (16 * k * p) + estErr`. -/
-  hnot_okay : ¬isVerifierRound →
-    eventProb dist (fun ω ↦ ¬okay' ω) ≤ 1 / (16 * (k : ℝ) * p) + estErr
+  /-- `lem:zk-dist-catch-good` proof data for prover rounds. -/
+  catchGoodData : ¬isVerifierRound →
+    { D : DistCatchGoodData Ω k p pEst //
+      D.dist = dist ∧ D.rCurr = rCurr ∧ D.veryGood = veryGood }
+  /-- `lem:zk-p-tilde-good` proof data for prover rounds. -/
+  pTildeGoodData : ¬isVerifierRound →
+    { D : PTildeGoodData Ω k n p // D.dist = dist ∧ D.okay' = okay' }
   /-- Comparison when `m_i` is not very good and `m_i'` is okay. -/
   hest_gap : ¬isVerifierRound →
     eventProb dist (fun ω ↦ verRej' ω ∧ ¬rCurr ω ∧ ¬veryGood ω ∧ okay' ω) ≤
-      eventProb dist (fun ω ↦ verRej ω ∧ ¬rCurr ω) + estErr
-  /-- Combined parameter slack `2 * estErr + 1 / (8 * k * p) ≤ 1 / (4 * k * p)`. -/
+      eventProb dist (fun ω ↦ verRej ω ∧ ¬rCurr ω) + 4 / pEst
+  /-- Combined parameter slack `4 / p_Est + 1 / (8 * k * p) + exp (-n) ≤ 1 / (4 * k * p)`. -/
   hslack : ¬isVerifierRound →
-    2 * estErr + 1 / (8 * (k : ℝ) * p) ≤ 1 / (4 * (k : ℝ) * p)
+    4 / pEst + 1 / (8 * (k : ℝ) * p) + Real.exp (-(n : ℝ)) ≤ 1 / (4 * (k : ℝ) * p)
 
 attribute [instance] RoundHybridSpace.decVerRej RoundHybridSpace.decVerRej'
   RoundHybridSpace.decRPrev RoundHybridSpace.decRCurr
@@ -201,7 +296,8 @@ attribute [instance] RoundHybridSpace.decVerRej RoundHybridSpace.decVerRej'
 /-- **Claim 3** (`clm:zk-hyb-1`):
 `P_{Hyb_i^2}[Ver(τ') = 0 ∧ ¬R_{i-1}] ≤
   P_{Hyb_i^2}[Ver(τ') = 0 ∧ ¬R_i] + P_{Hyb_i^2}[¬R_{i-1} ∧ R_i]`. -/
-theorem clm_zk_hyb_1 {Ω : Type*} [Fintype Ω] {k : ℕ} {p : ℝ} (H : RoundHybridSpace Ω k p) :
+theorem clm_zk_hyb_1 {Ω : Type*} [Fintype Ω] {k n : ℕ} {p pEst : ℝ}
+    (H : RoundHybridSpace Ω k n p pEst) :
     eventProb H.dist (fun ω ↦ H.verRej' ω ∧ ¬H.rPrev ω) ≤
       eventProb H.dist (fun ω ↦ H.verRej' ω ∧ ¬H.rCurr ω) +
         eventProb H.dist (fun ω ↦ ¬H.rPrev ω ∧ H.rCurr ω) := by
@@ -220,9 +316,10 @@ theorem clm_zk_hyb_1 {Ω : Type*} [Fintype Ω] {k : ℕ} {p : ℝ} (H : RoundHyb
   linarith
 
 /-- **Claim 4** (`clm:zk-hyb-2`):
-`P_{Hyb_i^2}[Ver(τ') = 0 ∧ ¬R_i] ≤ P_{Hyb_i^2}[Ver(τ) = 0 ∧ ¬R_i] + 1 / (4 * k * p)`. -/
-theorem clm_zk_hyb_2 {Ω : Type*} [Fintype Ω] {k : ℕ} (hk : 1 ≤ k) {p : ℝ} (hp : 0 < p)
-    (H : RoundHybridSpace Ω k p) :
+`P_{Hyb_i^2}[Ver(τ') = 0 ∧ ¬R_i] ≤ P_{Hyb_i^2}[Ver(τ) = 0 ∧ ¬R_i] + 1 / (4 * k * p)`,
+using `lem_zk_dist_catch_good` and `lem_zk_p_tilde_good`. -/
+theorem clm_zk_hyb_2 {Ω : Type*} [Fintype Ω] {k n : ℕ} (hk : 1 ≤ k) {p pEst : ℝ} (hp : 0 < p)
+    (H : RoundHybridSpace Ω k n p pEst) :
     eventProb H.dist (fun ω ↦ H.verRej' ω ∧ ¬H.rCurr ω) ≤
       eventProb H.dist (fun ω ↦ H.verRej ω ∧ ¬H.rCurr ω) + 1 / (4 * (k : ℝ) * p) := by
   classical
@@ -246,9 +343,24 @@ theorem clm_zk_hyb_2 {Ω : Type*} [Fintype Ω] {k : ℕ} (hk : 1 ≤ k) {p : ℝ
           (fun ω ↦ ((H.verRej' ω ∧ ¬H.rCurr ω) ∧ ¬H.veryGood ω) ∧ ¬H.okay' ω) ≤
         eventProb H.dist (fun ω ↦ ¬H.okay' ω) :=
       eventProb_mono H.dist _ _ fun ω ⟨_, ho⟩ ↦ ho
-    have hc1 := H.hcatch_good hver
+    obtain ⟨Dc, hDc_dist, hDc_r, hDc_vg⟩ := H.catchGoodData hver
+    obtain ⟨Dp, hDp_dist, hDp_ok⟩ := H.pTildeGoodData hver
+    have hc1 : eventProb H.dist (fun ω ↦ ¬H.rCurr ω ∧ H.veryGood ω) ≤ 1 / (16 * (k : ℝ) * p) := by
+      have hc := lem_zk_dist_catch_good Dc
+      have hsum : eventProb H.dist (fun ω ↦ ¬H.rCurr ω ∧ H.veryGood ω) =
+          eventProb Dc.dist (fun ω ↦ ¬Dc.rCurr ω ∧ Dc.veryGood ω) := by
+        refine Finset.sum_congr rfl fun ω _ ↦ ?_
+        simp [hDc_dist, hDc_r, hDc_vg]
+      linarith
     have hc2 := H.hest_gap hver
-    have hc3 := H.hnot_okay hver
+    have hc3 : eventProb H.dist (fun ω ↦ ¬H.okay' ω) ≤
+        1 / (16 * (k : ℝ) * p) + Real.exp (-(n : ℝ)) := by
+      have hp_le := lem_zk_p_tilde_good Dp
+      have hsum : eventProb H.dist (fun ω ↦ ¬H.okay' ω) =
+          eventProb Dp.dist (fun ω ↦ ¬Dp.okay' ω) := by
+        refine Finset.sum_congr rfl fun ω _ ↦ ?_
+        simp [hDp_dist, hDp_ok]
+      linarith
     have hsl := H.hslack hver
     have hk0 : (k : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr (by omega)
     have hp0 : p ≠ 0 := hp.ne'
@@ -258,9 +370,9 @@ theorem clm_zk_hyb_2 {Ω : Type*} [Fintype Ω] {k : ℕ} (hk : 1 ≤ k) {p : ℝ
     linarith
 
 /-- Abstract accounting of the `k`-round hybrid argument in Section 4.3 (`Hyb_i^1`, `Hyb_i^2`),
-with `hyb_1`, `hyb_2`, and `hsim` proved by `clm_zk_hyb_1`, `clm_zk_hyb_2`, and
-`lem_zk_dist_sim_prob`. -/
-structure ZKHybridAccount (Ω : Type*) [Fintype Ω] (k : ℕ) where
+with `hyb_1`, `hyb_2`, `hsim`, `lem:zk-dist-catch-good`, and `lem:zk-p-tilde-good` proved as
+standalone theorems. -/
+structure ZKHybridAccount (Ω : Type*) [Fintype Ω] (k n : ℕ) where
   /-- Completeness error `ε_c(n)`. -/
   εc : ℝ
   /-- Soundness error `ε_s(n)`. -/
@@ -269,12 +381,14 @@ structure ZKHybridAccount (Ω : Type*) [Fintype Ω] (k : ℕ) where
   εzk : ℝ
   /-- Inverse-gap parameter `p > 0`. -/
   p : ℝ
+  /-- Estimation polynomial `p_Est(n) > 0`. -/
+  pEst : ℝ
   /-- Positivity of `p`. -/
   hp : 0 < p
   /-- Number of rounds `k ≥ 1`. -/
   hk : 1 ≤ k
   /-- Round-wise hybrid spaces `Hyb_i^2` for `1 ≤ i ≤ k`. -/
-  roundHyb : Fin k → RoundHybridSpace Ω k p
+  roundHyb : Fin k → RoundHybridSpace Ω k n p pEst
   /-- `P_{Hyb_i^1}[Ver(x, τ) = 0 ∧ ¬R_i]` for `0 ≤ i ≤ k`. -/
   hyb1Rej : Fin (k + 1) → ℝ
   /-- Consistency between `Hyb_{i-1}^1` and `Hyb_i^2` on `τ'`. -/
@@ -303,7 +417,7 @@ structure ZKHybridAccount (Ω : Type*) [Fintype Ω] (k : ℕ) where
 
 /-- **Claim 2** (`clm:zk-hyb-main`): Single-step inequality proved from `clm_zk_hyb_1` and
 `clm_zk_hyb_2`. -/
-theorem clm_zk_hyb_main {Ω : Type*} [Fintype Ω] {k : ℕ} (H : ZKHybridAccount Ω k) (i : Fin k) :
+theorem clm_zk_hyb_main {Ω : Type*} [Fintype Ω] {k n : ℕ} (H : ZKHybridAccount Ω k n) (i : Fin k) :
     H.hyb1Rej ⟨i.1, Nat.lt_succ_of_lt i.isLt⟩ ≤
       H.hyb1Rej i.succ + 1 / (4 * (k : ℝ) * H.p) +
         eventProb (H.roundHyb i).dist
@@ -314,7 +428,8 @@ theorem clm_zk_hyb_main {Ω : Type*} [Fintype Ω] {k : ℕ} (H : ZKHybridAccount
 
 /-- Telescoping across all `k` rounds (Equation 1 of Section 4.3):
 `P[Alg(x) = 0] = hyb1Rej 0 ≤ ε_c + ε_zk + 1 / (2 * p)`. -/
-theorem zk_inductive_telescoping {Ω : Type*} [Fintype Ω] {k : ℕ} (H : ZKHybridAccount Ω k) :
+theorem zk_inductive_telescoping {Ω : Type*} [Fintype Ω] {k n : ℕ}
+    (H : ZKHybridAccount Ω k n) :
     H.hyb1Rej ⟨0, Nat.zero_lt_succ k⟩ ≤ H.εc + H.εzk + 1 / (2 * H.p) := by
   let catchProb (i : Fin k) : ℝ :=
     eventProb (H.roundHyb i).dist

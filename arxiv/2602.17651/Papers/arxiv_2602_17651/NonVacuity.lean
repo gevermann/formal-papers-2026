@@ -48,12 +48,13 @@ example : sampleBadCRSAccount.badProb ≤
     sampleBadCRSAccount.εzk + sampleBadCRSAccount.εc + 1 / (4 * sampleBadCRSAccount.p) :=
   clm_bad_crs sampleBadCRSAccount
 
-/-- Concrete `ZKHybridAccount (Fin 4) 2` with `ε_c = 1/8`, `ε_zk = 1/8`, `p = 4`. -/
-noncomputable def sampleZKHybridAccount : ZKHybridAccount (Fin 4) 2 where
+/-- Concrete `ZKHybridAccount (Fin 4) 2 1` with `ε_c = 1/8`, `ε_zk = 1/8`, `p = 4`. -/
+noncomputable def sampleZKHybridAccount : ZKHybridAccount (Fin 4) 2 1 where
   εc := 1 / 8
   εs := 1 / 8
   εzk := 1 / 8
   p := 4
+  pEst := 1024
   hp := by norm_num
   hk := by omega
   roundHyb i :=
@@ -71,9 +72,8 @@ noncomputable def sampleZKHybridAccount : ZKHybridAccount (Fin 4) 2 where
         fin_cases i <;> refine Finset.sum_congr rfl fun x _ ↦ ?_ <;> fin_cases x <;> simp
       veryGood := fun _ ↦ False
       okay' := fun _ ↦ True
-      estErr := 0
-      hcatch_good := fun h ↦ False.elim (h trivial)
-      hnot_okay := fun h ↦ False.elim (h trivial)
+      catchGoodData := fun h ↦ False.elim (h trivial)
+      pTildeGoodData := fun h ↦ False.elim (h trivial)
       hest_gap := fun h ↦ False.elim (h trivial)
       hslack := fun h ↦ False.elim (h trivial) }
   hyb1Rej := ![3 / 16, 1 / 8, 1 / 8]
