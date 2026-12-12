@@ -16,6 +16,7 @@ module
 
 public import Papers.arxiv_2602_17651.Prelims
 import Mathlib.Algebra.BigOperators.Field
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.Ring
@@ -24,8 +25,10 @@ import Mathlib.Tactic.Ring
 # One-Way Functions from Non-Trivial Public-Coin ZK (Section 4)
 
 Formalizes Section 4 of Chakraborty, Hulett, Khurana, and Tomer (`arXiv:2602.17651v1`):
+- `lem_zk_dist_sim_prob`: Lemma 6 — `P_sim[D(x, τ) = 1] ≤ 1 / (4 * p)` via `Hyb_0..Hyb_k`
+- `clm_zk_hyb_1` & `clm_zk_hyb_2`: Claims 3 and 4 — proved from `Hyb_i^1`/`Hyb_i^2`
+  event decompositions
 - `clm_zk_hyb_main`: Claim 2 — single-round hybrid rejection-probability bound
-  combining `clm_zk_hyb_1` (Claim 3) and `clm_zk_hyb_2` (Claim 4)
 - `zk_inductive_telescoping`: Equation (1) & telescoping `∑ i, P[¬R_{i-1} ∧ R_i] = P[D = 1]`
 - `thm_zk_to_owf_wc`: Theorem 8 — constant-round public-coin `(ε_c, ε_s, ε_zk)`-ZK for
   `L ∉ ioP/poly` with `ε_c + ε_s + ε_zk <_n 1` implies `aiOWF`
@@ -39,10 +42,225 @@ namespace Papers.arxiv_2602_17651
 
 open scoped BigOperators
 
+/-! ### Lemma 6 (`lem:zk-dist-sim-prob`) -/
+
+/-- Event probability `P_μ[E]` on a finite probability space `(Ω, μ)`. -/
+@[expose] noncomputable def eventProb {Ω : Type*} [Fintype Ω] (μ : FinDist Ω)
+    (E : Ω → Prop) [DecidablePred E] : ℝ :=
+  ∑ ω : Ω, if E ω then μ.prob ω else 0
+
+lemma eventProb_mono {Ω : Type*} [Fintype Ω] (μ : FinDist Ω)
+    (E F : Ω → Prop) [DecidablePred E] [DecidablePred F] (hEF : ∀ ω, E ω → F ω) :
+    eventProb μ E ≤ eventProb μ F := by
+  refine Finset.sum_le_sum fun ω _ ↦ ?_
+  by_cases hE : E ω
+  · simp [hE, hEF ω hE]
+  · by_cases hF : F ω
+    · simp [hE, hF, μ.nonneg ω]
+    · simp [hE, hF]
+
+lemma eventProb_split {Ω : Type*} [Fintype Ω] (μ : FinDist Ω)
+    (E R : Ω → Prop) [DecidablePred E] [DecidablePred R] :
+    eventProb μ E =
+      eventProb μ (fun ω ↦ E ω ∧ ¬R ω) + eventProb μ (fun ω ↦ E ω ∧ R ω) := by
+  classical
+  simp only [eventProb, ← Finset.sum_add_distrib]
+  refine Finset.sum_congr rfl fun ω _ ↦ ?_
+  by_cases hE : E ω <;> by_cases hR : R ω <;> simp [hE, hR]
+
+/-- Hybrid transcript distributions `Hyb_0, …, Hyb_k` for Lemma 6 (`lem:zk-dist-sim-prob`). -/
+structure SimHybridData (Ω : Type*) [Fintype Ω] (k : ℕ) (p : ℝ) where
+  /-- Hybrid distributions `Hyb_0, …, Hyb_k` (`Hyb_k = Sim`). -/
+  hyb : Fin (k + 1) → FinDist Ω
+  /-- Distinguisher output bit `D(x, τ) ∈ {0, 1}`. -/
+  dist : Ω → ℝ
+  /-- `dist` takes values in `[0, 1]`. -/
+  dist_nonneg : ∀ ω, 0 ≤ dist ω
+  /-- `dist` takes values in `[0, 1]`. -/
+  dist_le_one : ∀ ω, dist ω ≤ 1
+  /-- Adjacent hybrids differ by at most `1 / (8 * k * p)` in statistical distance. -/
+  step_statDist : ∀ i : Fin k,
+    statDist (hyb ⟨i.1, Nat.lt_succ_of_lt i.isLt⟩) (hyb i.succ) ≤ 1 / (8 * (k : ℝ) * p)
+  /-- In `Hyb_0`, `P[D(x, τ) = 1] ≤ 1 / (8 * p)` by uniform rank in each of `k` rounds. -/
+  hyb0_accept_le : ∑ ω : Ω, (hyb ⟨0, Nat.zero_lt_succ k⟩).prob ω * dist ω ≤ 1 / (8 * p)
+
+/-- **Lemma 6** (`lem:zk-dist-sim-prob`):
+`P_{Sim}[D(x, τ) = 1] ≤ 1 / (4 * p)` via `statDist(Hyb_0, Hyb_k) ≤ 1 / (8 * p)` and
+`abs_expectation_sub_le_statDist`. -/
+theorem lem_zk_dist_sim_prob {Ω : Type*} [Fintype Ω] {k : ℕ} (hk : 1 ≤ k) {p : ℝ} (hp : 0 < p)
+    (H : SimHybridData Ω k p) :
+    ∑ ω : Ω, (H.hyb ⟨k, Nat.lt_succ_self k⟩).prob ω * H.dist ω ≤ 1 / (4 * p) := by
+  have hchain : ∀ m : ℕ, ∀ hm : m ≤ k,
+      statDist (H.hyb ⟨0, Nat.zero_lt_succ k⟩) (H.hyb ⟨m, Nat.lt_succ_of_le hm⟩) ≤
+        (m : ℝ) / (8 * (k : ℝ) * p) := by
+    intro m
+    induction m with
+    | zero =>
+      intro _
+      have hself : statDist (H.hyb ⟨0, Nat.zero_lt_succ k⟩)
+          (H.hyb ⟨0, Nat.zero_lt_succ k⟩) = 0 := by
+        unfold statDist
+        simp
+      simpa using hself.le
+    | succ m ih =>
+      intro hm
+      have hm_lt : m < k := hm
+      let idx : Fin k := ⟨m, hm_lt⟩
+      have htri := statDist_triangle (H.hyb ⟨0, Nat.zero_lt_succ k⟩)
+        (H.hyb ⟨idx.1, Nat.lt_succ_of_lt idx.isLt⟩) (H.hyb idx.succ)
+      have hprev := ih (Nat.le_of_lt hm_lt)
+      have hstep := H.step_statDist idx
+      have hk0 : (k : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr (by omega)
+      have hp0 : p ≠ 0 := hp.ne'
+      have hcast : ((m + 1 : ℕ) : ℝ) / (8 * (k : ℝ) * p) =
+          (m : ℝ) / (8 * (k : ℝ) * p) + 1 / (8 * (k : ℝ) * p) := by
+        push_cast; field_simp [hk0, hp0]
+      have hidx_eq : (⟨idx.1, Nat.lt_succ_of_lt idx.isLt⟩ : Fin (k + 1)) =
+          ⟨m, Nat.lt_succ_of_le (Nat.le_of_lt hm_lt)⟩ := rfl
+      have hsucc_eq : idx.succ = ⟨m + 1, Nat.lt_succ_of_le hm⟩ := rfl
+      rw [hidx_eq, hsucc_eq] at htri hstep
+      linarith
+  have hstat_k := hchain k le_rfl
+  have hk0 : (k : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr (by omega)
+  have hp0 : p ≠ 0 := hp.ne'
+  have hk_div : (k : ℝ) / (8 * (k : ℝ) * p) = 1 / (8 * p) := by
+    field_simp [hk0, hp0]
+  have hdiff := abs_expectation_sub_le_statDist
+    (H.hyb ⟨k, Nat.lt_succ_self k⟩) (H.hyb ⟨0, Nat.zero_lt_succ k⟩)
+    H.dist H.dist_nonneg H.dist_le_one
+  have hsymm : statDist (H.hyb ⟨k, Nat.lt_succ_self k⟩) (H.hyb ⟨0, Nat.zero_lt_succ k⟩) =
+      statDist (H.hyb ⟨0, Nat.zero_lt_succ k⟩) (H.hyb ⟨k, Nat.lt_succ_self k⟩) :=
+    statDist_symm _ _
+  have hle : ∑ ω : Ω, (H.hyb ⟨k, Nat.lt_succ_self k⟩).prob ω * H.dist ω -
+      ∑ ω : Ω, (H.hyb ⟨0, Nat.zero_lt_succ k⟩).prob ω * H.dist ω ≤ 1 / (8 * p) := by
+    have hab := (abs_le.mp hdiff).2
+    linarith [H.hyb0_accept_le]
+  have hfrac : 1 / (8 * p) + 1 / (8 * p) = 1 / (4 * p) := by
+    field_simp [hp0]; ring
+  linarith [H.hyb0_accept_le]
+
 /-! ### Claims 2, 3, 4 and Hybrid Telescoping (Section 4.3) -/
 
-/-- Abstract accounting of the `k`-round hybrid argument in Section 4.3 (`Hyb_i^1`, `Hyb_i^2`). -/
-structure ZKHybridAccount (k : ℕ) where
+/-- Round-`i` hybrid space `Hyb_i^2` with transcripts `τ`, `τ'` and catch events `R_{i-1} ⊆ R_i`. -/
+structure RoundHybridSpace (Ω : Type*) [Fintype Ω] (k : ℕ) (p : ℝ) where
+  /-- Joint distribution of `(τ, τ')` in `Hyb_i^2`. -/
+  dist : FinDist Ω
+  /-- Event `Ver(x, τ) = 0`. -/
+  verRej : Ω → Prop
+  /-- Event `Ver(x, τ') = 0`. -/
+  verRej' : Ω → Prop
+  /-- Event `R_{i-1}` (`D` outputs 1 in or before round `i - 1`). -/
+  rPrev : Ω → Prop
+  /-- Event `R_i` (`D` outputs 1 in or before round `i`). -/
+  rCurr : Ω → Prop
+  /-- Decidability instance for `verRej`. -/
+  [decVerRej : DecidablePred verRej]
+  /-- Decidability instance for `verRej'`. -/
+  [decVerRej' : DecidablePred verRej']
+  /-- Decidability instance for `rPrev`. -/
+  [decRPrev : DecidablePred rPrev]
+  /-- Decidability instance for `rCurr`. -/
+  [decRCurr : DecidablePred rCurr]
+  /-- Monotonicity `R_{i-1} ⊆ R_i`. -/
+  hR_mono : ∀ ω, rPrev ω → rCurr ω
+  /-- Either `i` is a verifier round (`τ` and `τ'` agree on `Ver = 0 ∧ ¬R_i`) or a prover
+  round bounded via `lem:zk-dist-catch-good`, `lem:zk-p-tilde-good`, and `p_Est`. -/
+  isVerifierRound : Prop
+  /-- Verifier-round invariance: `P[Ver(τ')=0 ∧ ¬R_i] = P[Ver(τ)=0 ∧ ¬R_i]`. -/
+  hver_round : isVerifierRound →
+    eventProb dist (fun ω ↦ verRej' ω ∧ ¬rCurr ω) =
+      eventProb dist (fun ω ↦ verRej ω ∧ ¬rCurr ω)
+  /-- Prover-round "very good" message event for `τ` at round `i`. -/
+  veryGood : Ω → Prop
+  /-- Prover-round "okay" message event for `τ'` at round `i`. -/
+  okay' : Ω → Prop
+  /-- Decidability instance for `veryGood`. -/
+  [decVeryGood : DecidablePred veryGood]
+  /-- Decidability instance for `okay'`. -/
+  [decOkay' : DecidablePred okay']
+  /-- `Est` additive error bound `4 / p_Est` + `e^{-n}`. -/
+  estErr : ℝ
+  /-- `lem:zk-dist-catch-good`: `P[¬R_i ∧ m_i very good] ≤ 1 / (16 * k * p)`. -/
+  hcatch_good : ¬isVerifierRound →
+    eventProb dist (fun ω ↦ ¬rCurr ω ∧ veryGood ω) ≤ 1 / (16 * (k : ℝ) * p)
+  /-- `lem:zk-p-tilde-good`: `P[¬(m_i' okay)] ≤ 1 / (16 * k * p) + estErr`. -/
+  hnot_okay : ¬isVerifierRound →
+    eventProb dist (fun ω ↦ ¬okay' ω) ≤ 1 / (16 * (k : ℝ) * p) + estErr
+  /-- Comparison when `m_i` is not very good and `m_i'` is okay. -/
+  hest_gap : ¬isVerifierRound →
+    eventProb dist (fun ω ↦ verRej' ω ∧ ¬rCurr ω ∧ ¬veryGood ω ∧ okay' ω) ≤
+      eventProb dist (fun ω ↦ verRej ω ∧ ¬rCurr ω) + estErr
+  /-- Combined parameter slack `2 * estErr + 1 / (8 * k * p) ≤ 1 / (4 * k * p)`. -/
+  hslack : ¬isVerifierRound →
+    2 * estErr + 1 / (8 * (k : ℝ) * p) ≤ 1 / (4 * (k : ℝ) * p)
+
+attribute [instance] RoundHybridSpace.decVerRej RoundHybridSpace.decVerRej'
+  RoundHybridSpace.decRPrev RoundHybridSpace.decRCurr
+  RoundHybridSpace.decVeryGood RoundHybridSpace.decOkay'
+
+/-- **Claim 3** (`clm:zk-hyb-1`):
+`P_{Hyb_i^2}[Ver(τ') = 0 ∧ ¬R_{i-1}] ≤
+  P_{Hyb_i^2}[Ver(τ') = 0 ∧ ¬R_i] + P_{Hyb_i^2}[¬R_{i-1} ∧ R_i]`. -/
+theorem clm_zk_hyb_1 {Ω : Type*} [Fintype Ω] {k : ℕ} {p : ℝ} (H : RoundHybridSpace Ω k p) :
+    eventProb H.dist (fun ω ↦ H.verRej' ω ∧ ¬H.rPrev ω) ≤
+      eventProb H.dist (fun ω ↦ H.verRej' ω ∧ ¬H.rCurr ω) +
+        eventProb H.dist (fun ω ↦ ¬H.rPrev ω ∧ H.rCurr ω) := by
+  classical
+  have hsplit := eventProb_split H.dist (fun ω ↦ H.verRej' ω ∧ ¬H.rPrev ω) H.rCurr
+  have h1 : eventProb H.dist (fun ω ↦ (H.verRej' ω ∧ ¬H.rPrev ω) ∧ ¬H.rCurr ω) =
+      eventProb H.dist (fun ω ↦ H.verRej' ω ∧ ¬H.rCurr ω) := by
+    refine Finset.sum_congr rfl fun ω _ ↦ ?_
+    have hiff : ((H.verRej' ω ∧ ¬H.rPrev ω) ∧ ¬H.rCurr ω) ↔ (H.verRej' ω ∧ ¬H.rCurr ω) :=
+      ⟨fun ⟨⟨hv, _⟩, hc⟩ ↦ ⟨hv, hc⟩,
+       fun ⟨hv, hc⟩ ↦ ⟨⟨hv, fun hp ↦ hc (H.hR_mono ω hp)⟩, hc⟩⟩
+    simp [hiff]
+  have h2 : eventProb H.dist (fun ω ↦ (H.verRej' ω ∧ ¬H.rPrev ω) ∧ H.rCurr ω) ≤
+      eventProb H.dist (fun ω ↦ ¬H.rPrev ω ∧ H.rCurr ω) :=
+    eventProb_mono H.dist _ _ fun ω ⟨⟨_, hp⟩, hc⟩ ↦ ⟨hp, hc⟩
+  linarith
+
+/-- **Claim 4** (`clm:zk-hyb-2`):
+`P_{Hyb_i^2}[Ver(τ') = 0 ∧ ¬R_i] ≤ P_{Hyb_i^2}[Ver(τ) = 0 ∧ ¬R_i] + 1 / (4 * k * p)`. -/
+theorem clm_zk_hyb_2 {Ω : Type*} [Fintype Ω] {k : ℕ} (hk : 1 ≤ k) {p : ℝ} (hp : 0 < p)
+    (H : RoundHybridSpace Ω k p) :
+    eventProb H.dist (fun ω ↦ H.verRej' ω ∧ ¬H.rCurr ω) ≤
+      eventProb H.dist (fun ω ↦ H.verRej ω ∧ ¬H.rCurr ω) + 1 / (4 * (k : ℝ) * p) := by
+  classical
+  by_cases hver : H.isVerifierRound
+  · have h1 := H.hver_round hver
+    have hk_pos : 0 < (k : ℝ) := Nat.cast_pos.mpr hk
+    have hnonneg : 0 ≤ 1 / (4 * (k : ℝ) * p) := by positivity
+    linarith
+  · have hpart1 := eventProb_split H.dist (fun ω ↦ H.verRej' ω ∧ ¬H.rCurr ω) H.veryGood
+    have hpart2 := eventProb_split H.dist
+      (fun ω ↦ (H.verRej' ω ∧ ¬H.rCurr ω) ∧ ¬H.veryGood ω) H.okay'
+    have ht1 : eventProb H.dist (fun ω ↦ (H.verRej' ω ∧ ¬H.rCurr ω) ∧ H.veryGood ω) ≤
+        eventProb H.dist (fun ω ↦ ¬H.rCurr ω ∧ H.veryGood ω) :=
+      eventProb_mono H.dist _ _ fun ω ⟨⟨_, hr⟩, hg⟩ ↦ ⟨hr, hg⟩
+    have ht2 : eventProb H.dist
+          (fun ω ↦ ((H.verRej' ω ∧ ¬H.rCurr ω) ∧ ¬H.veryGood ω) ∧ H.okay' ω) =
+        eventProb H.dist (fun ω ↦ H.verRej' ω ∧ ¬H.rCurr ω ∧ ¬H.veryGood ω ∧ H.okay' ω) := by
+      refine Finset.sum_congr rfl fun ω _ ↦ ?_
+      simp [and_assoc]
+    have ht3 : eventProb H.dist
+          (fun ω ↦ ((H.verRej' ω ∧ ¬H.rCurr ω) ∧ ¬H.veryGood ω) ∧ ¬H.okay' ω) ≤
+        eventProb H.dist (fun ω ↦ ¬H.okay' ω) :=
+      eventProb_mono H.dist _ _ fun ω ⟨_, ho⟩ ↦ ho
+    have hc1 := H.hcatch_good hver
+    have hc2 := H.hest_gap hver
+    have hc3 := H.hnot_okay hver
+    have hsl := H.hslack hver
+    have hk0 : (k : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr (by omega)
+    have hp0 : p ≠ 0 := hp.ne'
+    have hsum16 : 1 / (16 * (k : ℝ) * p) + 1 / (16 * (k : ℝ) * p) =
+        1 / (8 * (k : ℝ) * p) := by
+      field_simp [hk0, hp0]; ring
+    linarith
+
+/-- Abstract accounting of the `k`-round hybrid argument in Section 4.3 (`Hyb_i^1`, `Hyb_i^2`),
+with `hyb_1`, `hyb_2`, and `hsim` proved by `clm_zk_hyb_1`, `clm_zk_hyb_2`, and
+`lem_zk_dist_sim_prob`. -/
+structure ZKHybridAccount (Ω : Type*) [Fintype Ω] (k : ℕ) where
   /-- Completeness error `ε_c(n)`. -/
   εc : ℝ
   /-- Soundness error `ε_s(n)`. -/
@@ -55,47 +273,57 @@ structure ZKHybridAccount (k : ℕ) where
   hp : 0 < p
   /-- Number of rounds `k ≥ 1`. -/
   hk : 1 ≤ k
+  /-- Round-wise hybrid spaces `Hyb_i^2` for `1 ≤ i ≤ k`. -/
+  roundHyb : Fin k → RoundHybridSpace Ω k p
   /-- `P_{Hyb_i^1}[Ver(x, τ) = 0 ∧ ¬R_i]` for `0 ≤ i ≤ k`. -/
   hyb1Rej : Fin (k + 1) → ℝ
-  /-- `P_{Hyb_i^2}[Ver(x, τ') = 0 ∧ ¬R_i]` for `1 ≤ i ≤ k`. -/
-  hyb2Rej : Fin k → ℝ
-  /-- `P_{Hyb_i^2}[¬R_{i-1} ∧ R_i]` for `1 ≤ i ≤ k`. -/
-  catchProb : Fin k → ℝ
-  /-- Real transcript distinguisher acceptance `P_real[D(x, τ) = 1]`. -/
-  realDist : ℝ
-  /-- Simulated transcript distinguisher acceptance `P_sim[D(x, τ) = 1]`. -/
-  simDist : ℝ
-  /-- **Claim 3** (`clm:zk-hyb-1`):
-  `P_{Hyb_{i-1}^1}[Ver(τ)=0 ∧ ¬R_{i-1}] ≤ P_{Hyb_i^2}[Ver(τ')=0 ∧ ¬R_i] + P[¬R_{i-1} ∧ R_i]`. -/
-  hyb_1 : ∀ i : Fin k, hyb1Rej ⟨i.1, Nat.lt_succ_of_lt i.isLt⟩ ≤ hyb2Rej i + catchProb i
-  /-- **Claim 4** (`clm:zk-hyb-2`):
-  `P_{Hyb_i^2}[Ver(τ')=0 ∧ ¬R_i] ≤ P_{Hyb_i^1}[Ver(τ)=0 ∧ ¬R_i] + 1 / (4 * k * p)`. -/
-  hyb_2 : ∀ i : Fin k, hyb2Rej i ≤ hyb1Rej i.succ + 1 / (4 * (k : ℝ) * p)
+  /-- Consistency between `Hyb_{i-1}^1` and `Hyb_i^2` on `τ'`. -/
+  hprev_eq : ∀ i : Fin k,
+    hyb1Rej ⟨i.1, Nat.lt_succ_of_lt i.isLt⟩ =
+      eventProb (roundHyb i).dist
+        (fun ω ↦ (roundHyb i).verRej' ω ∧ ¬(roundHyb i).rPrev ω)
+  /-- Consistency between `Hyb_i^1` and `Hyb_i^2` on `τ`. -/
+  hcurr_eq : ∀ i : Fin k,
+    eventProb (roundHyb i).dist
+        (fun ω ↦ (roundHyb i).verRej ω ∧ ¬(roundHyb i).rCurr ω) =
+      hyb1Rej i.succ
   /-- Completeness at the final hybrid: `P_{Hyb_k^1}[Ver(τ) = 0 ∧ ¬R_k] ≤ ε_c`. -/
   hcomp : hyb1Rej ⟨k, Nat.lt_succ_self k⟩ ≤ εc
+  /-- Real transcript distinguisher acceptance `P_real[D(x, τ) = 1]`. -/
+  realDist : ℝ
   /-- Telescoping of disjoint catch events (`R_{i-1} ⊆ R_i`):
   `∑ i, P_{Hyb_i^2}[¬R_{i-1} ∧ R_i] = P_real[D(x, τ) = 1]`. -/
-  htelescope : ∑ i : Fin k, catchProb i = realDist
+  htelescope : ∑ i : Fin k,
+    eventProb (roundHyb i).dist
+      (fun ω ↦ ¬(roundHyb i).rPrev ω ∧ (roundHyb i).rCurr ω) = realDist
+  /-- Simulated transcript hybrid data for Lemma 6. -/
+  simHyb : SimHybridData Ω k p
   /-- Zero-knowledge bound on `D`: `|realDist - simDist| ≤ ε_zk`. -/
-  hzk : |realDist - simDist| ≤ εzk
-  /-- Lemma 6 (`lem:zk-dist-sim-prob`): `P_sim[D(x, τ) = 1] ≤ 1 / (4 * p)`. -/
-  hsim : simDist ≤ 1 / (4 * p)
+  hzk : |realDist - ∑ ω : Ω, (simHyb.hyb ⟨k, Nat.lt_succ_self k⟩).prob ω * simHyb.dist ω| ≤ εzk
 
-/-- **Claim 2** (`clm:zk-hyb-main`): Single-step inequality from Claim 3 and Claim 4. -/
-theorem clm_zk_hyb_main {k : ℕ} (H : ZKHybridAccount k) (i : Fin k) :
+/-- **Claim 2** (`clm:zk-hyb-main`): Single-step inequality proved from `clm_zk_hyb_1` and
+`clm_zk_hyb_2`. -/
+theorem clm_zk_hyb_main {Ω : Type*} [Fintype Ω] {k : ℕ} (H : ZKHybridAccount Ω k) (i : Fin k) :
     H.hyb1Rej ⟨i.1, Nat.lt_succ_of_lt i.isLt⟩ ≤
-      H.hyb1Rej i.succ + 1 / (4 * (k : ℝ) * H.p) + H.catchProb i := by
-  linarith [H.hyb_1 i, H.hyb_2 i]
+      H.hyb1Rej i.succ + 1 / (4 * (k : ℝ) * H.p) +
+        eventProb (H.roundHyb i).dist
+          (fun ω ↦ ¬(H.roundHyb i).rPrev ω ∧ (H.roundHyb i).rCurr ω) := by
+  have h1 := clm_zk_hyb_1 (H.roundHyb i)
+  have h2 := clm_zk_hyb_2 H.hk H.hp (H.roundHyb i)
+  linarith [H.hprev_eq i, H.hcurr_eq i]
 
 /-- Telescoping across all `k` rounds (Equation 1 of Section 4.3):
 `P[Alg(x) = 0] = hyb1Rej 0 ≤ ε_c + ε_zk + 1 / (2 * p)`. -/
-theorem zk_inductive_telescoping {k : ℕ} (H : ZKHybridAccount k) :
+theorem zk_inductive_telescoping {Ω : Type*} [Fintype Ω] {k : ℕ} (H : ZKHybridAccount Ω k) :
     H.hyb1Rej ⟨0, Nat.zero_lt_succ k⟩ ≤ H.εc + H.εzk + 1 / (2 * H.p) := by
+  let catchProb (i : Fin k) : ℝ :=
+    eventProb (H.roundHyb i).dist
+      (fun ω ↦ ¬(H.roundHyb i).rPrev ω ∧ (H.roundHyb i).rCurr ω)
   have hstep : ∀ m : ℕ, ∀ hm : m ≤ k,
       H.hyb1Rej ⟨0, Nat.zero_lt_succ k⟩ ≤
         H.hyb1Rej ⟨m, Nat.lt_succ_of_le hm⟩ +
           (m : ℝ) / (4 * (k : ℝ) * H.p) +
-          ∑ i : Fin k, if i.1 < m then H.catchProb i else 0 := by
+          ∑ i : Fin k, if i.1 < m then catchProb i else 0 := by
     intro m
     induction m with
     | zero =>
@@ -108,12 +336,12 @@ theorem zk_inductive_telescoping {k : ℕ} (H : ZKHybridAccount k) :
       have hprev := ih (Nat.le_of_lt hm_lt)
       have hclm := clm_zk_hyb_main H idx
       have hsum_step :
-          ∑ i : Fin k, (if i.1 < m + 1 then H.catchProb i else 0) =
-            (∑ i : Fin k, (if i.1 < m then H.catchProb i else 0)) + H.catchProb idx := by
+          ∑ i : Fin k, (if i.1 < m + 1 then catchProb i else 0) =
+            (∑ i : Fin k, (if i.1 < m then catchProb i else 0)) + catchProb idx := by
         have hsplit : ∀ i : Fin k,
-            (if i.1 < m + 1 then H.catchProb i else 0) =
-              (if i.1 < m then H.catchProb i else 0) +
-                (if i = idx then H.catchProb i else 0) := by
+            (if i.1 < m + 1 then catchProb i else 0) =
+              (if i.1 < m then catchProb i else 0) +
+                (if i = idx then catchProb i else 0) := by
           intro i
           by_cases h1 : i.1 < m
           · have hne : i ≠ idx := fun h ↦ by subst h; simp [idx] at h1
@@ -141,19 +369,22 @@ theorem zk_inductive_telescoping {k : ℕ} (H : ZKHybridAccount k) :
       rw [hidx_eq, hsucc_eq] at hclm
       linarith
   have hk_all := hstep k le_rfl
-  have hsum_all : (∑ i : Fin k, if i.1 < k then H.catchProb i else 0) = H.realDist := by
-    have hcongr : ∑ i : Fin k, (if i.1 < k then H.catchProb i else 0) =
-        ∑ i : Fin k, H.catchProb i :=
+  have hsum_all : (∑ i : Fin k, if i.1 < k then catchProb i else 0) = H.realDist := by
+    have hcongr : ∑ i : Fin k, (if i.1 < k then catchProb i else 0) =
+        ∑ i : Fin k, catchProb i :=
       Finset.sum_congr rfl fun i _ ↦ ite_eq_left_iff.mpr (fun h ↦ False.elim (h i.isLt))
     exact hcongr.trans H.htelescope
   have hk0 : (k : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr (by have := H.hk; omega)
   have hp0 : H.p ≠ 0 := H.hp.ne'
   have hk_div : (k : ℝ) / (4 * (k : ℝ) * H.p) = 1 / (4 * H.p) := by
     field_simp [hk0, hp0]
-  have hzk_le : H.realDist - H.simDist ≤ H.εzk := (abs_le.mp H.hzk).2
+  have hzk_le : H.realDist -
+      ∑ ω : Ω, (H.simHyb.hyb ⟨k, Nat.lt_succ_self k⟩).prob ω * H.simHyb.dist ω ≤ H.εzk :=
+    (abs_le.mp H.hzk).2
+  have hsim := lem_zk_dist_sim_prob H.hk H.hp H.simHyb
   have hfrac : 1 / (4 * H.p) + 1 / (4 * H.p) = 1 / (2 * H.p) := by
     field_simp [hp0]; ring
-  linarith [H.hcomp, H.hsim]
+  linarith [H.hcomp]
 
 /-! ### Theorem 8 (`thm:zk-to-owf-wc`) & Corollary 4 (`cor:zk-to-owf`) -/
 

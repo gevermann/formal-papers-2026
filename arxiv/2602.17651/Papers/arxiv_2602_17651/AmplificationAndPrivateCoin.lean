@@ -17,6 +17,7 @@ module
 public import Papers.arxiv_2602_17651.NIZKToOWF
 public import Papers.arxiv_2602_17651.ZKToOWF
 import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Ring
 
 /-!
 # Applications to Amplification and Private-to-Public Coin (Section 5 & Appendix A)
@@ -95,26 +96,94 @@ theorem private_to_public_error_step (S : CoinProtocolState) {δ : ℝ}
     εc' + εs' + εzk' ≤ S.εc + S.εs + S.εzk + 3 * δ := by
   linarith
 
+/-- Equation `(2)` of Appendix A (`eq:ai-owf-dist`): if `(V_{t+1}(τ,r), r, A)` and
+`(V_{t+1}(τ,r), A, r)` are each within `δ / 2` of the independent copy `(V_{t+1}(τ,r), r, r')`
+from a `1/(2q)`-distributional inverter `A`, then they are within `δ = 1/q` in statistical
+distance, and every `[0, 1]`-bounded test (completeness, soundness, transcript simulation)
+shifts by at most `δ`. -/
+theorem dist_inv_swap_bound {Ω : Type*} [Fintype Ω] (μReal μMid μSwap : FinDist Ω)
+    {δ : ℝ} (h1 : statDist μReal μMid ≤ δ / 2) (h2 : statDist μMid μSwap ≤ δ / 2)
+    (test : Ω → ℝ) (ht0 : ∀ ω, 0 ≤ test ω) (ht1 : ∀ ω, test ω ≤ 1) :
+    |∑ ω : Ω, μReal.prob ω * test ω - ∑ ω : Ω, μSwap.prob ω * test ω| ≤ δ := by
+  have htri : statDist μReal μSwap ≤ statDist μReal μMid + statDist μMid μSwap :=
+    statDist_triangle μReal μMid μSwap
+  have hexp := abs_expectation_sub_le_statDist μReal μSwap test ht0 ht1
+  linarith
+
+/-- Concrete Appendix A hybrid reduction (`Hybrid 0 → Hybrid 1 → Hybrid 2 → Hybrid 3`) for a
+`t`-public-coin protocol `S` at error budget `δ = 1 / q(λ) > 0`: either `f(τ, r) = V_{t+1}(τ, r)`
+is a `(δ / 2)`-distributional `aiOWF` (yielding `AiOWF`), or a `(δ / 2)`-distributional inverter
+`A` exists satisfying Eq. `(2)`, inducing `Hybrid 1`, `Hybrid 2`, and `Hybrid 3`. -/
+structure PrivateToPublicReduction (AiOWF : Prop) (HasProtocol : CoinProtocolState → Prop)
+    (S : CoinProtocolState) (δ : ℝ) where
+  /-- Sample space for `(V_{t+1}(τ, r), r, A(τ, V_{t+1}(τ, r)))` transcripts. -/
+  Ω : Type
+  [finΩ : Fintype Ω]
+  /-- Hybrid 1 transcript distribution `(V_{t+1}(τ, r), r, A)`. -/
+  μHyb1 : FinDist Ω
+  /-- Intermediate independent-copy distribution `(V_{t+1}(τ, r), r, r')`. -/
+  μMid : FinDist Ω
+  /-- Hybrid 2 transcript distribution `(V_{t+1}(τ, r), A, r)`. -/
+  μHyb2 : FinDist Ω
+  /-- Completeness test predicate on transcripts, taking values in `[0, 1]`. -/
+  compTest : Ω → ℝ
+  /-- Soundness test predicate on transcripts, taking values in `[0, 1]`. -/
+  soundTest : Ω → ℝ
+  /-- ZK distinguisher test predicate on transcripts, taking values in `[0, 1]`. -/
+  zkTest : Ω → ℝ
+  compTest_bounds : ∀ ω, 0 ≤ compTest ω ∧ compTest ω ≤ 1
+  soundTest_bounds : ∀ ω, 0 ≤ soundTest ω ∧ soundTest ω ≤ 1
+  zkTest_bounds : ∀ ω, 0 ≤ zkTest ω ∧ zkTest ω ≤ 1
+  /-- Hybrid 1 preserves `(ε_c, ε_s, ε_zk)` because the appended `A` value is ignored. -/
+  hyb1_comp : ∑ ω : Ω, μHyb1.prob ω * compTest ω ≤ S.εc
+  hyb1_sound : ∑ ω : Ω, μHyb1.prob ω * soundTest ω ≤ S.εs
+  hyb1_zk : ∑ ω : Ω, μHyb1.prob ω * zkTest ω ≤ S.εzk
+  /-- Dichotomy: either `f` is a `(δ / 2)`-distributional `aiOWF` (`AiOWF`), or `A` achieves
+  `statDist ≤ δ / 2` to the independent-copy distribution on both halves of Eq. `(2)`. -/
+  inv_or_aiowf : AiOWF ∨ (statDist μHyb1 μMid ≤ δ / 2 ∧ statDist μMid μHyb2 ≤ δ / 2)
+  /-- Hybrid 3 sends only `r` in round `t + 1` and moves `A` to round `t + 2`, realizing a
+  `(t + 1)`-public-coin protocol whenever Hybrid 2 achieves `(S.εc + δ, S.εs + δ, S.εzk + δ)`. -/
+  hyb3_realize :
+    ∑ ω : Ω, μHyb2.prob ω * compTest ω ≤ S.εc + δ →
+    ∑ ω : Ω, μHyb2.prob ω * soundTest ω ≤ S.εs + δ →
+    ∑ ω : Ω, μHyb2.prob ω * zkTest ω ≤ S.εzk + δ →
+    HasProtocol ⟨S.publicRounds + 1, S.εc + δ, S.εs + δ, S.εzk + δ⟩
+
+attribute [instance] PrivateToPublicReduction.finΩ
+
 /-- **Theorem 11** (`thm:private-to-public`): Given a `t`-public-coin `(ε_c, ε_s, ε_zk)`
-argument, either `aiOWF`s exist or for every `δ > 0` (`1 / q(λ)`) there exists a
-`(t + 1)`-public-coin `(ε_c + δ, ε_s + δ, ε_zk + δ)` argument. -/
+argument and its Appendix A distributional-inverter / hybrid reduction `R`, either `aiOWF`s exist
+or Hybrid 0 → Hybrid 1 → Hybrid 2 → Hybrid 3 produces a `(t + 1)`-public-coin
+`(ε_c + δ, ε_s + δ, ε_zk + δ)` argument. -/
 theorem thm_private_to_public (AiOWF : Prop)
     (HasProtocol : CoinProtocolState → Prop)
-    (step_or_aiowf : ∀ S : CoinProtocolState, HasProtocol S →
-      ∀ δ : ℝ, 0 < δ →
-        AiOWF ∨ HasProtocol ⟨S.publicRounds + 1, S.εc + δ, S.εs + δ, S.εzk + δ⟩)
-    {S : CoinProtocolState} (hS : HasProtocol S) {δ : ℝ} (hδ : 0 < δ) :
-    AiOWF ∨ HasProtocol ⟨S.publicRounds + 1, S.εc + δ, S.εs + δ, S.εzk + δ⟩ :=
-  step_or_aiowf S hS δ hδ
+    {S : CoinProtocolState} (_hS : HasProtocol S) {δ : ℝ} (_hδ : 0 < δ)
+    (R : PrivateToPublicReduction AiOWF HasProtocol S δ) :
+    AiOWF ∨ HasProtocol ⟨S.publicRounds + 1, S.εc + δ, S.εs + δ, S.εzk + δ⟩ := by
+  rcases R.inv_or_aiowf with hai | ⟨h1, h2⟩
+  · exact Or.inl hai
+  · right
+    have hc_diff := dist_inv_swap_bound R.μHyb1 R.μMid R.μHyb2 h1 h2
+      R.compTest (fun ω ↦ (R.compTest_bounds ω).1) (fun ω ↦ (R.compTest_bounds ω).2)
+    have hs_diff := dist_inv_swap_bound R.μHyb1 R.μMid R.μHyb2 h1 h2
+      R.soundTest (fun ω ↦ (R.soundTest_bounds ω).1) (fun ω ↦ (R.soundTest_bounds ω).2)
+    have hzk_diff := dist_inv_swap_bound R.μHyb1 R.μMid R.μHyb2 h1 h2
+      R.zkTest (fun ω ↦ (R.zkTest_bounds ω).1) (fun ω ↦ (R.zkTest_bounds ω).2)
+    have hc2 : ∑ ω : R.Ω, R.μHyb2.prob ω * R.compTest ω ≤ S.εc + δ := by
+      linarith [(abs_le.mp hc_diff).1, R.hyb1_comp]
+    have hs2 : ∑ ω : R.Ω, R.μHyb2.prob ω * R.soundTest ω ≤ S.εs + δ := by
+      linarith [(abs_le.mp hs_diff).1, R.hyb1_sound]
+    have hzk2 : ∑ ω : R.Ω, R.μHyb2.prob ω * R.zkTest ω ≤ S.εzk + δ := by
+      linarith [(abs_le.mp hzk_diff).1, R.hyb1_zk]
+    exact R.hyb3_realize hc2 hs2 hzk2
 
-/-- **Corollary 7** (`cor:private-to-public`): Iterating Theorem 11 over `m` private-coin
-rounds with per-round error `δ / m` yields either `aiOWF`s or an `(S.publicRounds + m)`-public-coin
-`(ε_c + δ, ε_s + δ, ε_zk + δ)` argument. -/
+/-- **Corollary 7** (`cor:private-to-public`): Iterating Theorem 11 (`thm_private_to_public`)
+over `m` private-coin rounds with per-round error `δ / m` yields either `aiOWF`s or an
+`(S.publicRounds + m)`-public-coin `(ε_c + δ, ε_s + δ, ε_zk + δ)` argument. -/
 theorem cor_private_to_public (AiOWF : Prop)
     (HasProtocol : CoinProtocolState → Prop)
-    (step_or_aiowf : ∀ S : CoinProtocolState, HasProtocol S →
-      ∀ η : ℝ, 0 < η →
-        AiOWF ∨ HasProtocol ⟨S.publicRounds + 1, S.εc + η, S.εs + η, S.εzk + η⟩)
+    (step_red : ∀ S : CoinProtocolState, HasProtocol S → ∀ η : ℝ, 0 < η →
+      PrivateToPublicReduction AiOWF HasProtocol S η)
     (m : ℕ) (hm : 1 ≤ m) {S : CoinProtocolState} (hS : HasProtocol S) {δ : ℝ} (hδ : 0 < δ) :
     AiOWF ∨ ∃ (εc' εs' εzk' : ℝ),
       εc' ≤ S.εc + δ ∧ εs' ≤ S.εs + δ ∧ εzk' ≤ S.εzk + δ ∧
@@ -133,7 +202,8 @@ theorem cor_private_to_public (AiOWF : Prop)
       intro hr
       rcases ih (Nat.le_of_lt hr) with hai | hprev
       · exact Or.inl hai
-      · rcases step_or_aiowf _ hprev (δ / m) hη with hai | hnext
+      · rcases thm_private_to_public AiOWF HasProtocol hprev hη
+            (step_red _ hprev (δ / m) hη) with hai | hnext
         · exact Or.inl hai
         · right
           have hadd : ∀ a : ℝ, a + (r : ℝ) * (δ / m) + δ / m = a + ((r + 1 : ℕ) : ℝ) * (δ / m) := by

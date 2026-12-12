@@ -48,25 +48,63 @@ example : sampleBadCRSAccount.badProb ≤
     sampleBadCRSAccount.εzk + sampleBadCRSAccount.εc + 1 / (4 * sampleBadCRSAccount.p) :=
   clm_bad_crs sampleBadCRSAccount
 
-/-- Concrete `ZKHybridAccount 2` with `ε_c = 1/8`, `ε_zk = 1/8`, `p = 4`. -/
-noncomputable def sampleZKHybridAccount : ZKHybridAccount 2 where
+/-- Concrete `ZKHybridAccount (Fin 4) 2` with `ε_c = 1/8`, `ε_zk = 1/8`, `p = 4`. -/
+noncomputable def sampleZKHybridAccount : ZKHybridAccount (Fin 4) 2 where
   εc := 1 / 8
   εs := 1 / 8
   εzk := 1 / 8
   p := 4
   hp := by norm_num
   hk := by omega
-  hyb1Rej := ![1 / 4, 3 / 16, 1 / 8]
-  hyb2Rej := ![7 / 32, 5 / 32]
-  catchProb := ![1 / 16, 1 / 16]
-  realDist := 1 / 8
-  simDist := 1 / 16
-  hyb_1 i := by fin_cases i <;> norm_num
-  hyb_2 i := by fin_cases i <;> norm_num
+  roundHyb i :=
+    { dist :=
+        { prob := ![1 / 8, 1 / 16, 1 / 16, 3 / 4]
+          nonneg := fun x ↦ by fin_cases x <;> norm_num
+          sum_eq_one := by norm_num [Fin.sum_univ_four] }
+      verRej := fun x ↦ x = 0
+      verRej' := fun x ↦ if i = 0 then (x = 0 ∨ x = 1) else (x = 0)
+      rPrev := fun x ↦ if i = 0 then False else (x = 1)
+      rCurr := fun x ↦ if i = 0 then (x = 1) else (x = 1 ∨ x = 2)
+      hR_mono := fun x hx ↦ by fin_cases i <;> simp_all
+      isVerifierRound := True
+      hver_round := fun _ ↦ by
+        fin_cases i <;> refine Finset.sum_congr rfl fun x _ ↦ ?_ <;> fin_cases x <;> simp
+      veryGood := fun _ ↦ False
+      okay' := fun _ ↦ True
+      estErr := 0
+      hcatch_good := fun h ↦ False.elim (h trivial)
+      hnot_okay := fun h ↦ False.elim (h trivial)
+      hest_gap := fun h ↦ False.elim (h trivial)
+      hslack := fun h ↦ False.elim (h trivial) }
+  hyb1Rej := ![3 / 16, 1 / 8, 1 / 8]
+  hprev_eq i := by
+    fin_cases i
+    · simp [eventProb, Fin.sum_univ_four]; norm_num
+    · simp [eventProb, Fin.sum_univ_four]
+  hcurr_eq i := by
+    fin_cases i <;>
+      simp [eventProb, Fin.sum_univ_four]
   hcomp := by norm_num
-  htelescope := by norm_num [Fin.sum_univ_two]
-  hzk := by norm_num
-  hsim := by norm_num
+  realDist := 1 / 8
+  htelescope := by
+    simp [eventProb, Fin.sum_univ_four]
+    norm_num
+  simHyb :=
+    { hyb := fun _ ↦
+        { prob := ![1 / 32, 0, 0, 31 / 32]
+          nonneg := fun x ↦ by fin_cases x <;> norm_num
+          sum_eq_one := by norm_num [Fin.sum_univ_four] }
+      dist := fun x ↦ if x = 0 then 1 else 0
+      dist_nonneg := fun x ↦ by split_ifs <;> norm_num
+      dist_le_one := fun x ↦ by split_ifs <;> norm_num
+      step_statDist := fun i ↦ by
+        simp [statDist]
+      hyb0_accept_le := by
+        simp
+        norm_num }
+  hzk := by
+    simp
+    norm_num
 
 example : sampleZKHybridAccount.hyb1Rej ⟨0, Nat.zero_lt_succ 2⟩ ≤
     sampleZKHybridAccount.εc + sampleZKHybridAccount.εzk + 1 / (2 * sampleZKHybridAccount.p) :=

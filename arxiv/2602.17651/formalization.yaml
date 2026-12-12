@@ -54,6 +54,15 @@ status:
     - declaration: "Papers.arxiv_2602_17651.cor_nizk_to_owf"
       file: "Papers/arxiv_2602_17651/NIZKToOWF.lean"
       sorry_count: 0
+    - declaration: "Papers.arxiv_2602_17651.lem_zk_dist_sim_prob"
+      file: "Papers/arxiv_2602_17651/ZKToOWF.lean"
+      sorry_count: 0
+    - declaration: "Papers.arxiv_2602_17651.clm_zk_hyb_1"
+      file: "Papers/arxiv_2602_17651/ZKToOWF.lean"
+      sorry_count: 0
+    - declaration: "Papers.arxiv_2602_17651.clm_zk_hyb_2"
+      file: "Papers/arxiv_2602_17651/ZKToOWF.lean"
+      sorry_count: 0
     - declaration: "Papers.arxiv_2602_17651.clm_zk_hyb_main"
       file: "Papers/arxiv_2602_17651/ZKToOWF.lean"
       sorry_count: 0
