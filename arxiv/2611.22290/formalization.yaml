@@ -20,7 +20,7 @@ sources:
     license_url: "https://creativecommons.org/licenses/by/4.0/"
     author_endorsement: "not-contacted"
     year: 2026
-    url: "https://arxiv.org/abs/2611.22290"
+    url: "https://arxiv.org/abs/2611.22290v1"
     source_category: "arxiv"
     arxiv: "2611.22290"
     arxiv_version: "v1"
@@ -47,7 +47,7 @@ automation:
 status:
   sorry_count: 0
   sorry_in_definitions: 0
-  scope: "partial: formalizes the algebraic reduction (black-box field extraction, hidden Pohlig-Hellman, Sylow CRT Maurer reduction, Theorem 1, prop:goodcurve derivation, and conditional consequences); external analytic inputs (thm:smooth, thm:lpp, and the unrefereed 2026 preprint thm:qrh) are parameterized as explicit hypotheses."
+  scope: "partial: formalizes black-box field arithmetic (lem_dh_bbf), Tonelli-Shanks and Cantor arithmetic in black-box fields (MumfordBBF, PolyBBF, CantorBBF), hidden Pohlig-Hellman (lem_ph), and Maurer's genus-2 Jacobian reduction (thm_main_bbf, thm_main, cor_bbf); prop_goodcurve and prop_goodcurve_of_smooth are conditional on explicit hypotheses (ZetaZeroFree (1 / 8) from the unrefereed 2026 preprint thm:qrh, SmoothIntervalInput, and LPPInput); lem_density_of_smooth, cor_imperfect, and thm_char_crt formalize deterministic/algebraic abstractions."
   main_results:
     - declaration: "Papers.arxiv_2611_22290.lem_dh_bbf"
       file: "Papers/arxiv_2611_22290/BlackBoxField.lean"

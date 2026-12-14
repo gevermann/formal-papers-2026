@@ -24,14 +24,14 @@ import Mathlib.Tactic.FinCases
 # Non-Vacuity Joint Witnesses
 
 Concrete non-degenerate inhabitants demonstrating joint satisfiability of the
-hypotheses of `lem_dh_bbf`, `lem_ph`, `thm_main`, `prop_goodcurve_of_smooth`,
-`lem_density_of_smooth`, `cor_imperfect`, `thm_char_crt`, and `cor_bbf`:
+hypotheses of `lem_dh_bbf`, `lem_ph`, and `thm_main`:
 - `witnessDH`: `DiffieHellmanOracle` on `Multiplicative (ZMod 5)` with `g = ofAdd 1`
   of exact prime order `5`.
 - `witnessBasis`: `AbelianQGroupBasis` on `ZMod 4 × ZMod 2` for `q = 2`.
 - `witnessCurve3`: genuine smooth genus-2 curve `y² = X⁵ + 2X⁴ + 2X² + 2` over `𝔽_3`
   with `J ≃ ZMod 7` (`orders = ![1, 1, 1, 7]`, `ξ = 2`), intertwining `0`, `+`, `-`
-  with `ReducedMumford.zero`, `cantorAdd`, and `cantorNeg`.
+  with `ReducedMumford.zero`, `cantorAdd`, and `cantorNeg` (note: `weil_density`
+  holds vacuously at `p = 3 < 150`).
 -/
 
 namespace Papers.arxiv_2611_22290

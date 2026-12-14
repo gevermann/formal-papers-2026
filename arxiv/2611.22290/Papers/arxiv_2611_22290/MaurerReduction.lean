@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Formal Papers Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Gunnar Evermann
+-/
 module
 
 /- Source paper attribution (adapted work):

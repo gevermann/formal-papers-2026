@@ -34,12 +34,12 @@ Formalization of the conditional consequences from Sections 3–6 of Yuwen Zhou,
 - `prop_goodcurve`: Proposition (`prop:goodcurve`) — deriving a `y`-smooth genus-2
   curve over `𝔽_p` from `thm:smooth`, `thm:lpp`, and `thm:qrh` (`ZetaZeroFree (1 / 8)`).
 - `prop_goodcurve_of_smooth`: combining `prop_goodcurve` with `thm_main`.
-- `lem_density_of_smooth`: positive-density smooth set yields a smooth witness.
-- `cor_imperfect`: failure-probability amplification `(1 - p)^k ≤ (1/3)^k` and
-  expected trials `1 / p ≤ 3 / 2` for `p ≥ 2/3`.
-- `thm_char_crt`: Pohlig-Hellman CRT reduction for general group order `N`, plus
-  `prime_sq_dvd_le_sqrt` for `q^2 ∣ N`.
-- `cor_bbf`: combining `BlackBoxField` extraction with `thm_main`.
+- `lem_density_of_smooth`: pigeonhole extraction from a positive-density hypothesis.
+- `cor_imperfect`: deterministic soundness/completeness of `maurerAmplifyLoop` plus
+  real-arithmetic bounds `(1 - q)^k ≤ (1/3)^k` and `1 / q ≤ 3 / 2` for `q ≥ 2/3`.
+- `thm_char_crt`: CRT combination from a prime-power modular oracle `modOracle` for
+  general group order `N`, plus `prime_sq_dvd_le_sqrt` for `q^2 ∣ N`.
+- `cor_bbf`: combining `thm_main_bbf` and `thm_main` on `B : BlackBoxField p Enc`.
 
 Note: `thm:qrh` (`[OAI26]`, zero-free strip `Re s > 7/8`) is an unrefereed 2026
 preprint and `thm:smooth` / `thm:lpp` are external analytic/algebraic-geometry inputs;
@@ -52,10 +52,10 @@ namespace Papers.arxiv_2611_22290
 
 public section
 
-/-- `thm:qrh` (`[OAI26]`): `ζ(s) ≠ 0` for `Re s > 1 - δ` (used with `δ = 1 / 8`,
+/-- `thm:qrh` (`[OAI26]`): `ζ(s) ≠ 0` for `s ≠ 1` with `Re s > 1 - δ` (used with `δ = 1 / 8`,
 i.e. `Re s > 7 / 8`). -/
 def ZetaZeroFree (δ : ℝ) : Prop :=
-  ∀ s : ℂ, 1 - δ < s.re → riemannZeta s ≠ 0
+  ∀ s : ℂ, s ≠ 1 → 1 - δ < s.re → riemannZeta s ≠ 0
 
 /-- Lower endpoint `p² - (1/2) p^{3/2}` of the LPP short interval (`[LPP02, Thm. 1.1]`). -/
 noncomputable def lppLower (p : ℕ) : ℝ :=
@@ -272,14 +272,13 @@ noncomputable def maurerAmplifyLoop {G : Type*} [Group G] [DecidableEq G]
     let a' := (maurerExtractDH g p hg oracle σ target r).fst
     if maurerVerify g target a' then some a' else maurerAmplifyLoop g p hg oracle σ target rs
 
-/-- `cor:imperfect` (imperfect-oracle amplification, soundness/completeness of
-verified shift trials, and union-bound / geometric-trial bounds):
+/-- `cor:imperfect` (deterministic amplification and real-arithmetic trial bounds):
 1. Soundness: if `maurerAmplifyLoop` returns `some a'`, then `a' = a`.
 2. Completeness: if any shift `r ∈ rs` makes `σ.f.eval (a + r)` a square, then
    `maurerAmplifyLoop` returns `some a`.
-3. Amplification & expected-trials bound: for per-round success probability
-   `q ≥ 2/3` (`q ≤ 1`) and failure probability `≤ 1/3`, `k` independent rounds
-   fail with probability `(1 - q)^k ≤ (1/3)^k`, and expected trials `1 / q ≤ 3 / 2`. -/
+3. Deterministic real bounds: for `2 / 3 ≤ q ≤ 1`, `(1 - q)^k ≤ (1/3)^k` and
+   `1 / q ≤ 3 / 2` (abstracting the per-round success probability without a
+   probability space). -/
 theorem cor_imperfect {G : Type*} [Group G] [DecidableEq G]
     (g : G) (p : ℕ) [Fact p.Prime] (hg : orderOf g = p)
     (oracle : DiffieHellmanOracle G g p) (σ : Genus2CurveData p)
@@ -356,9 +355,9 @@ private lemma modEq_finset_prod_of_pairwise {x a : ℕ} (S : Finset ℕ) (f : �
     rw [Nat.cast_mul]
     exact (Nat.isCoprime_iff_coprime.mpr hcop_prod).mul_dvd hq_mod hs_mod
 
-/-- `thm:char` (composite-order Pohlig-Hellman CRT reduction): if `g : G` has order
-`N > 0`, and for every prime `q` dividing `N` we have an oracle finding `a mod q^e`
-(where `e = N.factorization q`), then `crtList` recovers `a mod N` and hence `g^a = h`. -/
+/-- `thm:char` (composite-order CRT combination): if `g : G` has order `N > 0`, and
+`modOracle : ℕ → ℕ` is assumed to return `a mod q^e` (`e = N.factorization q`) for
+every prime `q ∣ N`, then `crtList` recovers `a mod N` and hence `g^x = g^a`. -/
 theorem thm_char_crt {G : Type*} [Group G] (g : G) (N : ℕ) (hN : 0 < N)
     (hg : orderOf g = N) (a : ℕ)
     (modOracle : ℕ → ℕ)
