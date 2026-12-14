@@ -15,110 +15,225 @@ module
 -/
 
 public import Papers.arxiv_2602_17651.AmplificationAndPrivateCoin
-import Mathlib.Algebra.BigOperators.Fin
-import Mathlib.Tactic.FinCases
-import Mathlib.Tactic.NormNum
 
 /-!
 # Non-Vacuity Witnesses
 
-Unconditional concrete instantiations demonstrating that the main structures and hypotheses
-(`FinDist`, `statDist`, `BadCRSAccount`, `ZKHybridAccount`, `clm_bad_crs`, `nizk_decider_gap`,
-`zk_inductive_telescoping`, `cor_private_to_public`) are jointly satisfiable.
+Unconditional instantiations of `CompModel`, `NIZKProtocol`, `PublicCoinZKProtocol`, and
+`PrivateCoinZKProtocol` demonstrating that the custom structures and joint hypotheses in
+`Papers.arxiv_2602_17651` are consistent and non-vacuous.
 -/
-
-public section
 
 namespace Papers.arxiv_2602_17651
 
-/-- Concrete `BadCRSAccount` with `ε_c = ε_zk = 1/8`, `p = 4`, `badProb = 5/16`. -/
-noncomputable def sampleBadCRSAccount : BadCRSAccount where
-  εc := 1 / 8
-  εzk := 1 / 8
-  p := 4
-  hp := by norm_num
-  badProb := 5 / 16
-  simAccept := 1 / 20
-  realAccept := 7 / 40
-  hsim := by norm_num
-  hreal := by norm_num
-  hzk := by norm_num
+public section
 
-example : sampleBadCRSAccount.badProb ≤
-    sampleBadCRSAccount.εzk + sampleBadCRSAccount.εc + 1 / (4 * sampleBadCRSAccount.p) :=
-  clm_bad_crs sampleBadCRSAccount
+/-- Trivial computational model in which all predicates hold, witnessing consistency of
+`CompModel` axioms. -/
+@[expose] noncomputable def trivialCompModel : CompModel where
+  IsUniformPPT := fun _ ↦ True
+  IsNonUniformPPT := fun _ ↦ True
+  IsUniformDet := fun _ ↦ True
+  uniform_to_nonuniform := by intros; trivial
+  det_to_uniform := by intros; trivial
+  nonuniform_precomp := by intros; trivial
+  nonuniform_bind := by intros; trivial
+  nonuniform_repeat := by intros; trivial
+  det_comp := by intros; trivial
+  det_fst := trivial
+  det_snd := trivial
+  det_pair := by intros; trivial
+  det_first_accept := by intros; trivial
+  det_count_any := by intros; trivial
+  det_count_and := by intros; trivial
+  uniform_unif := by intros; trivial
+  nonuniform_iter := by intros; trivial
+  det_fin_get := by intros; trivial
+  det_fin_update := by intros; trivial
+  det_const_false_vec := by intros; trivial
+  det_if := by intros; trivial
+  nonuniform_if := by intros; trivial
+  det_fin_lt := by intros; trivial
+  det_fin_tabulate := by intros; trivial
+  det_bitsToFin_lt := by intros; trivial
+  det_bitsToFin := by intros; trivial
+  det_const_false := by intros; trivial
+  InIoPpoly := fun _ ↦ True
+  ioBPPpoly_subset_ioPpoly := by intros; trivial
+  InNP := fun _ ↦ False
+  InBPP := fun _ ↦ True
 
-/-- Concrete `ZKHybridAccount (Fin 4) 2 1` with `ε_c = 1/8`, `ε_zk = 1/8`, `p = 4`. -/
-noncomputable def sampleZKHybridAccount : ZKHybridAccount (Fin 4) 2 1 where
-  εc := 1 / 8
-  εs := 1 / 8
-  εzk := 1 / 8
-  p := 4
-  pEst := 1024
-  hp := by norm_num
-  hk := by omega
-  roundHyb i :=
-    { dist :=
-        { prob := ![1 / 8, 1 / 16, 1 / 16, 3 / 4]
-          nonneg := fun x ↦ by fin_cases x <;> norm_num
-          sum_eq_one := by norm_num [Fin.sum_univ_four] }
-      verRej := fun x ↦ x = 0
-      verRej' := fun x ↦ if i = 0 then (x = 0 ∨ x = 1) else (x = 0)
-      rPrev := fun x ↦ if i = 0 then False else (x = 1)
-      rCurr := fun x ↦ if i = 0 then (x = 1) else (x = 1 ∨ x = 2)
-      hR_mono := fun x hx ↦ by fin_cases i <;> simp_all
-      isVerifierRound := True
-      hver_round := fun _ ↦ by
-        fin_cases i <;> refine Finset.sum_congr rfl fun x _ ↦ ?_ <;> fin_cases x <;> simp
-      veryGood := fun _ ↦ False
-      okay' := fun _ ↦ True
-      catchGoodData := fun h ↦ False.elim (h trivial)
-      pTildeGoodData := fun h ↦ False.elim (h trivial)
-      hest_gap := fun h ↦ False.elim (h trivial)
-      hslack := fun h ↦ False.elim (h trivial) }
-  hyb1Rej := ![3 / 16, 1 / 8, 1 / 8]
-  hprev_eq i := by
-    fin_cases i
-    · simp [eventProb, Fin.sum_univ_four]; norm_num
-    · simp [eventProb, Fin.sum_univ_four]
-  hcurr_eq i := by
-    fin_cases i <;>
-      simp [eventProb, Fin.sum_univ_four]
-  hcomp := by norm_num
-  realDist := 1 / 8
-  htelescope := by
-    simp [eventProb, Fin.sum_univ_four]
-    norm_num
-  simHyb :=
-    { hyb := fun _ ↦
-        { prob := ![1 / 32, 0, 0, 31 / 32]
-          nonneg := fun x ↦ by fin_cases x <;> norm_num
-          sum_eq_one := by norm_num [Fin.sum_univ_four] }
-      dist := fun x ↦ if x = 0 then 1 else 0
-      dist_nonneg := fun x ↦ by split_ifs <;> norm_num
-      dist_le_one := fun x ↦ by split_ifs <;> norm_num
-      step_statDist := fun i ↦ by
-        simp [statDist]
-      hyb0_accept_le := by
+/-- Trivial language `L(x) = true` for all `x`. -/
+@[expose] def allTrueLang : Lang := fun _ _ ↦ true
+
+/-- Unconditional `NIZKProtocol` witness on `allTrueLang` with zero errors. -/
+noncomputable def trivialNIZK :
+    NIZKProtocol trivialCompModel allTrueLang (fun _ ↦ 0) (fun _ ↦ 0) (fun _ ↦ 0) where
+  crsLen := fun _ ↦ 1
+  prfLen := fun _ ↦ 1
+  simRandLen := fun _ ↦ 1
+  hcrsLen := ⟨1, one_pos, 0, fun _ ↦ by norm_num⟩
+  hprfLen := ⟨1, one_pos, 0, fun _ ↦ by norm_num⟩
+  hsimRandLen := ⟨1, one_pos, 0, fun _ ↦ by norm_num⟩
+  gen := fun _ ↦ FinDist.pure (fun _ ↦ false)
+  gen_uniform := trivial
+  pro := fun _ _ _ ↦ FinDist.pure (fun _ ↦ false)
+  ver := fun _ _ _ _ ↦ true
+  sim := fun _ _ _ ↦ (fun _ ↦ false, fun _ ↦ false)
+  ver_det := trivial
+  sim_det := trivial
+  completeness := fun n x _ ↦ by
+    simp [eventProb, FinDist.bind, FinDist.pure]
+  soundness := fun _ _ ↦ ⟨0, fun _ _ _ hx ↦ by simp [allTrueLang] at hx⟩
+  zeroKnowledge := fun D _ ↦ ⟨0, fun n _ x _ ↦ by
+    simp_rw [FinDist.pure_bind]
+    have h1 : (FinDist.uniform (BitString 1)).bind
+        (fun _ ↦ D n (x, (fun _ ↦ false, fun _ ↦ false))) =
+        D n (x, (fun _ ↦ false, fun _ ↦ false)) := by
+      cases hD : D n (x, (fun _ ↦ false, fun _ ↦ false))
+      simp only [FinDist.bind, FinDist.mk.injEq]
+      funext b
+      rw [← Finset.sum_mul, (FinDist.uniform (BitString 1)).sum_eq_one, one_mul]
+    rw [h1, sub_self, abs_zero]⟩
+
+/-- Unconditional `PublicCoinZKProtocol` witness on `allTrueLang` with zero errors. -/
+noncomputable def trivialPublicCoinZK :
+    PublicCoinZKProtocol trivialCompModel allTrueLang (fun _ ↦ 0) (fun _ ↦ 0) (fun _ ↦ 0) where
+  r := fun _ ↦ 1
+  r_pos := fun _ ↦ Nat.one_pos
+  r_poly := ⟨1, one_pos, 0, fun _ ↦ by norm_num⟩
+  msgLen := fun _ ↦ 1
+  chalLen := fun _ ↦ 0
+  simRandLen := fun _ ↦ 1
+  msgLen_poly := ⟨1, one_pos, 0, fun _ ↦ by norm_num⟩
+  chalLen_poly := ⟨1, one_pos, 0, fun _ ↦ by norm_num⟩
+  simRandLen_poly := ⟨1, one_pos, 0, fun _ ↦ by norm_num⟩
+  pro := fun _ _ _ _ ↦ FinDist.pure (fun _ ↦ false)
+  ver := fun _ _ _ ↦ true
+  sim := fun _ _ _ ↦ (fun _ _ ↦ false, fun _ _ ↦ false)
+  ver_det := trivial
+  sim_det := trivial
+  trans_pack_det := trivial
+  rS_proj_det := trivial
+  sim_prefix_det := trivial
+  completeness := fun n x _ ↦ by
+    have htr : zkRunTranscript (chalLen := 0)
+        (fun (_ : Fin 1) _ ↦ FinDist.pure (fun _ : Fin 1 ↦ false)) =
+        FinDist.pure (fun _ _ ↦ false, fun _ _ ↦ false) := by
+      rw [zkRunTranscript, zkRunFrom]
+      simp only [Nat.zero_lt_one, ↓reduceDIte, FinDist.pure_bind]
+      have h0 : zkRunFrom (chalLen := 0)
+          (fun (_ : Fin 1) _ ↦ FinDist.pure (fun _ : Fin 1 ↦ false)) 1 =
+          FinDist.pure := by
+        funext t
+        rw [zkRunFrom]
         simp
-        norm_num }
-  hzk := by
-    simp
-    norm_num
+      simp_rw [h0]
+      simp only [FinDist.bind, FinDist.pure, FinDist.uniform, FinDist.mk.injEq]
+      funext tr
+      have huniq : ∀ c : BitString 0, c = (fun _ ↦ false) := fun c ↦ funext fun i ↦ i.elim0
+      have hcard : (Fintype.card (BitString 0) : ℝ) = 1 := by simp
+      rw [Finset.sum_eq_single (fun _ ↦ false)]
+      · simp
+      · intro c _ hc; exact False.elim (hc (huniq c))
+      · intro h; exact False.elim (h (Finset.mem_univ _))
+    rw [htr]
+    simp [eventProb, FinDist.pure]
+  soundness := fun _ _ ↦ ⟨0, fun _ _ _ hx ↦ by simp [allTrueLang] at hx⟩
+  zeroKnowledge := fun D _ ↦ ⟨0, fun n _ x _ ↦ by
+    have htr : zkRunTranscript (chalLen := 0)
+        (fun (_ : Fin 1) _ ↦ FinDist.pure (fun _ : Fin 1 ↦ false)) =
+        FinDist.pure (fun _ _ ↦ false, fun _ _ ↦ false) := by
+      rw [zkRunTranscript, zkRunFrom]
+      simp only [Nat.zero_lt_one, ↓reduceDIte, FinDist.pure_bind]
+      have h0 : zkRunFrom (chalLen := 0)
+          (fun (_ : Fin 1) _ ↦ FinDist.pure (fun _ : Fin 1 ↦ false)) 1 =
+          FinDist.pure := by
+        funext t
+        rw [zkRunFrom]
+        simp
+      simp_rw [h0]
+      simp only [FinDist.bind, FinDist.pure, FinDist.uniform, FinDist.mk.injEq]
+      funext tr
+      have huniq : ∀ c : BitString 0, c = (fun _ ↦ false) := fun c ↦ funext fun i ↦ i.elim0
+      have hcard : (Fintype.card (BitString 0) : ℝ) = 1 := by simp
+      rw [Finset.sum_eq_single (fun _ ↦ false)]
+      · simp
+      · intro c _ hc; exact False.elim (hc (huniq c))
+      · intro h; exact False.elim (h (Finset.mem_univ _))
+    rw [htr, FinDist.pure_bind]
+    have hsim : (FinDist.uniform (BitString 1)).bind
+        (fun _ ↦ D n (x, (fun _ _ ↦ false, fun _ _ ↦ false))) =
+        D n (x, (fun _ _ ↦ false, fun _ _ ↦ false)) := by
+      cases hD : D n (x, (fun _ _ ↦ false, fun _ _ ↦ false))
+      simp only [FinDist.bind, FinDist.mk.injEq]
+      funext b
+      rw [← Finset.sum_mul, (FinDist.uniform (BitString 1)).sum_eq_one, one_mul]
+    rw [hsim, sub_self, abs_zero]⟩
 
-example : sampleZKHybridAccount.hyb1Rej ⟨0, Nat.zero_lt_succ 2⟩ ≤
-    sampleZKHybridAccount.εc + sampleZKHybridAccount.εzk + 1 / (2 * sampleZKHybridAccount.p) :=
-  zk_inductive_telescoping sampleZKHybridAccount
+/-- Unconditional `PrivateCoinZKProtocol` witness on `allTrueLang` with zero errors. -/
+noncomputable def trivialPrivateCoinZK :
+    PrivateCoinZKProtocol trivialCompModel allTrueLang (fun _ ↦ 0) (fun _ ↦ 0) (fun _ ↦ 0) where
+  r := fun _ ↦ 1
+  r_pos := fun _ ↦ Nat.one_pos
+  r_poly := ⟨1, one_pos, 0, fun _ ↦ by norm_num⟩
+  msgLen := fun _ ↦ 1
+  chalLen := fun _ ↦ 1
+  verRandLen := fun _ ↦ 1
+  simRandLen := fun _ ↦ 1
+  msgLen_poly := ⟨1, one_pos, 0, fun _ ↦ by norm_num⟩
+  chalLen_poly := ⟨1, one_pos, 0, fun _ ↦ by norm_num⟩
+  verRandLen_poly := ⟨1, one_pos, 0, fun _ ↦ by norm_num⟩
+  simRandLen_poly := ⟨1, one_pos, 0, fun _ ↦ by norm_num⟩
+  pro := fun _ _ _ _ ↦ FinDist.pure (fun _ ↦ false)
+  verMsg := fun _ _ _ _ _ ↦ fun _ ↦ false
+  verMsg_uniform := trivial
+  verDec := fun _ _ _ _ ↦ true
+  verDec_uniform := trivial
+  sim := fun _ _ _ ↦ (fun _ _ ↦ false, fun _ _ ↦ false)
+  sim_uniform := trivial
+  chalPack := fun _ _ _ ↦ false
+  chalPack_uniform := trivial
+  completeness := ⟨0, fun n _ x _ ↦ by
+    simp only [Fin.foldl_succ_last, Fin.foldl_zero, FinDist.pure_bind]
+    have hsum : eventProb (FinDist.pure true) id = (1 : ℝ) := by simp [eventProb, FinDist.pure]
+    simp only [eventProb_bind, hsum, mul_one]
+    have hunif := (FinDist.uniform (BitString 1)).sum_eq_one
+    linarith⟩
+  soundness := fun _ _ ↦ ⟨0, fun _ _ _ hx ↦ by simp [allTrueLang] at hx⟩
+  zeroKnowledge := fun D _ ↦ ⟨0, fun n _ x _ ↦ by
+    simp only [Fin.foldl_succ_last, Fin.foldl_zero, FinDist.pure_bind]
+    have heq : ∀ k : Fin 1,
+        (Function.update (privEmptyTrans 1 1 1).1 k (fun _ ↦ false),
+         Function.update (privEmptyTrans 1 1 1).2 k (fun _ ↦ false)) =
+        (fun _ _ ↦ false, fun _ _ ↦ false) := fun k ↦ by
+      ext i j <;> simp [Fin.fin_one_eq_zero i, Fin.fin_one_eq_zero k, privEmptyTrans]
+    simp_rw [heq]
+    have h1 : (FinDist.uniform (BitString 1)).bind
+        (fun _ ↦ D n (x, (fun _ _ ↦ false, fun _ _ ↦ false))) =
+        D n (x, (fun _ _ ↦ false, fun _ _ ↦ false)) := by
+      cases hD : D n (x, (fun _ _ ↦ false, fun _ _ ↦ false))
+      simp only [FinDist.bind, FinDist.mk.injEq]
+      funext b
+      rw [← Finset.sum_mul, (FinDist.uniform (BitString 1)).sum_eq_one, one_mul]
+    rw [h1, sub_self, abs_zero]⟩
 
-/-- Concrete `FinDist Bool` statistical distance witness. -/
-noncomputable def bernoulliHalf : FinDist Bool where
-  prob _ := 1 / 2
-  nonneg _ := by norm_num
-  sum_eq_one := by norm_num
-
-example : statDist bernoulliHalf bernoulliHalf = 0 := by
-  simp [statDist]
-
-end Papers.arxiv_2602_17651
+/-- Joint non-vacuity check: `trivialNIZK`, `trivialPublicCoinZK`, `trivialPrivateCoinZK`,
+`Negligible (fun _ ↦ 0)`, and `NoticeablyLt (fun _ ↦ 0) (fun _ ↦ 1)` hold unconditionally. -/
+example :
+    Nonempty (NIZKProtocol trivialCompModel allTrueLang (fun _ ↦ 0) (fun _ ↦ 0) (fun _ ↦ 0)) ∧
+    Nonempty (PublicCoinZKProtocol trivialCompModel allTrueLang
+      (fun _ ↦ 0) (fun _ ↦ 0) (fun _ ↦ 0)) ∧
+    Nonempty (PrivateCoinZKProtocol trivialCompModel allTrueLang
+      (fun _ ↦ 0) (fun _ ↦ 0) (fun _ ↦ 0)) ∧
+    Negligible (fun _ ↦ (0 : ℝ)) ∧
+    NoticeablyLt (fun _ ↦ (0 : ℝ)) (fun _ ↦ (1 : ℝ)) := by
+  refine ⟨⟨trivialNIZK⟩, ⟨trivialPublicCoinZK⟩, ⟨trivialPrivateCoinZK⟩, ?_, ?_⟩
+  · intro p _ hp0
+    exact ⟨0, fun n _ ↦ by simpa using div_pos one_pos (hp0 n)⟩
+  · refine ⟨fun _ ↦ 2, ⟨2, by norm_num, 0, fun _ ↦ by norm_num⟩, fun _ ↦ by norm_num,
+      0, fun _ _ ↦ by norm_num⟩
 
 end
+
+end Papers.arxiv_2602_17651

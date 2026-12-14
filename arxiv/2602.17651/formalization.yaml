@@ -55,7 +55,7 @@ status:
       file: "Papers/arxiv_2602_17651/NIZKToOWF.lean"
       sorry_count: 0
     - declaration: "Papers.arxiv_2602_17651.lem_zk_p_tilde_good"
-      file: "Papers/arxiv_2602_17651/ZKToOWF.lean"
+      file: "Papers/arxiv_2602_17651/ZKToOWFReduction.lean"
       sorry_count: 0
     - declaration: "Papers.arxiv_2602_17651.lem_zk_dist_catch_good"
       file: "Papers/arxiv_2602_17651/ZKToOWF.lean"
@@ -64,22 +64,22 @@ status:
       file: "Papers/arxiv_2602_17651/ZKToOWF.lean"
       sorry_count: 0
     - declaration: "Papers.arxiv_2602_17651.clm_zk_hyb_1"
-      file: "Papers/arxiv_2602_17651/ZKToOWF.lean"
+      file: "Papers/arxiv_2602_17651/ZKToOWFReduction.lean"
       sorry_count: 0
     - declaration: "Papers.arxiv_2602_17651.clm_zk_hyb_2"
-      file: "Papers/arxiv_2602_17651/ZKToOWF.lean"
+      file: "Papers/arxiv_2602_17651/ZKToOWFReduction.lean"
       sorry_count: 0
     - declaration: "Papers.arxiv_2602_17651.clm_zk_hyb_main"
-      file: "Papers/arxiv_2602_17651/ZKToOWF.lean"
+      file: "Papers/arxiv_2602_17651/ZKToOWFReduction.lean"
       sorry_count: 0
     - declaration: "Papers.arxiv_2602_17651.zk_inductive_telescoping"
-      file: "Papers/arxiv_2602_17651/ZKToOWF.lean"
+      file: "Papers/arxiv_2602_17651/ZKToOWFReduction.lean"
       sorry_count: 0
     - declaration: "Papers.arxiv_2602_17651.thm_zk_to_owf_wc"
-      file: "Papers/arxiv_2602_17651/ZKToOWF.lean"
+      file: "Papers/arxiv_2602_17651/ZKToOWFReduction.lean"
       sorry_count: 0
     - declaration: "Papers.arxiv_2602_17651.cor_zk_to_owf"
-      file: "Papers/arxiv_2602_17651/ZKToOWF.lean"
+      file: "Papers/arxiv_2602_17651/ZKToOWFReduction.lean"
       sorry_count: 0
     - declaration: "Papers.arxiv_2602_17651.cor_nizk_amp_stat"
       file: "Papers/arxiv_2602_17651/AmplificationAndPrivateCoin.lean"
