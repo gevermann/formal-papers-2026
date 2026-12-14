@@ -13,6 +13,7 @@ module
 public import Mathlib.Combinatorics.Enumerative.Catalan.Basic
 public import Mathlib.Data.Fintype.Pi
 public import Mathlib.Data.Multiset.Sort
+public import Mathlib.Analysis.SpecificLimits.Basic
 public import Papers.arxiv_2611_15369.Orbits
 import Mathlib.Data.List.Sort
 import Mathlib.Data.Sym.Card
@@ -97,6 +98,11 @@ theorem symSort_valueSym {r n : ℕ} {f : Fin r → Fin n} (hf : Monotone f) :
 theorem valueSym_symSort {r n : ℕ} (s : Sym (Fin n) r) : valueSym (symSort s) = s := by
   apply Subtype.ext
   simp only [valueSym, Fin.univ_val_map, ofFn_symSort, Multiset.sort_eq]
+
+theorem card_valueSym_filter {r n : ℕ} (f : Fin r → Fin n) (S : Finset (Fin n)) :
+    ((valueSym f).1.filter (· ∈ S)).card = #{x : Fin r | f x ∈ S} := by
+  rw [valueSym, Multiset.filter_map, Multiset.card_map]
+  rfl
 
 /-- **Section 2.** There are `C(r + n - 1, r)` order-preserving maps from an `r`-element chain
 into `X_n`. -/
@@ -516,6 +522,53 @@ theorem prop_3_2 (n : ℕ) (hn : 1 ≤ n) :
   have hm : (0 : ℚ) ≤ m := m.cast_nonneg
   rw [div_eq_div_iff hc'.ne' (ne_of_gt (by linarith))]
   linear_combination (-1 : ℚ) * hq
+
+/-- **Proposition 3.2 (monotonicity).** For `1 ≤ m < n`, the proportion of indecomposable members
+of `𝒞_n` is strictly less than that of `𝒞_m`. -/
+theorem prop_3_2_strictAnti {m n : ℕ} (hm : 1 ≤ m) (hmn : m < n) :
+    (#{f ∈ decOrderPres n | numOrbits f = 1} : ℚ) / #(decOrderPres n) <
+      (#{f ∈ decOrderPres m | numOrbits f = 1} : ℚ) / #(decOrderPres m) := by
+  rw [prop_3_2 n (hm.trans hmn.le), prop_3_2 m hm]
+  have hm' : (1 : ℚ) ≤ m := by exact_mod_cast hm
+  have hmn' : (m : ℚ) < n := by exact_mod_cast hmn
+  rw [div_lt_div_iff₀ (by linarith) (by linarith)]
+  nlinarith
+
+/-- **Proposition 3.2 (limit).** The proportion of indecomposable members of `𝒞_n` tends to
+`1 / 4` as `n → ∞`. -/
+theorem prop_3_2_tendsto :
+    Filter.Tendsto
+      (fun n : ℕ ↦ ((#{f ∈ decOrderPres n | numOrbits f = 1} : ℚ) / #(decOrderPres n) : ℝ))
+      Filter.atTop (nhds (1 / 4 : ℝ)) := by
+  have hev : ∀ᶠ n : ℕ in Filter.atTop,
+      ((#{f ∈ decOrderPres n | numOrbits f = 1} : ℝ) / #(decOrderPres n)) =
+        (1 + 1 / (n : ℝ)) / (4 - 2 / (n : ℝ)) := by
+    filter_upwards [Filter.eventually_ge_atTop 1] with n hn
+    have hq := congrArg (Rat.cast (K := ℝ)) (prop_3_2 n hn)
+    have hn0 : (n : ℝ) ≠ 0 := by positivity
+    have h2n : 2 * (n : ℝ) - 1 ≠ 0 := by
+      have : (1 : ℝ) ≤ n := by exact_mod_cast hn
+      linarith
+    have h4n : (4 : ℝ) - 2 / (n : ℝ) ≠ 0 := by
+      have hn1 : (1 : ℝ) ≤ n := by exact_mod_cast hn
+      have : (2 : ℝ) / n ≤ 2 := div_le_self (by norm_num) hn1
+      linarith
+    calc ((#{f ∈ decOrderPres n | numOrbits f = 1} : ℝ) / #(decOrderPres n))
+        = ((n : ℝ) + 1) / (2 * (2 * (n : ℝ) - 1)) := by simpa using hq
+      _ = (1 + 1 / (n : ℝ)) / (4 - 2 / (n : ℝ)) := by
+          rw [div_eq_div_iff (by positivity) h4n]
+          field_simp
+          ring
+  simp only [Rat.cast_natCast]
+  rw [Filter.tendsto_congr' hev]
+  have hinv : Filter.Tendsto (fun n : ℕ ↦ (n : ℝ)⁻¹) Filter.atTop (nhds 0) :=
+    tendsto_inv_atTop_zero.comp tendsto_natCast_atTop_atTop
+  have h1 : Filter.Tendsto (fun n : ℕ ↦ 1 + 1 / (n : ℝ)) Filter.atTop (nhds (1 + 0)) := by
+    simpa only [one_div] using tendsto_const_nhds.add hinv
+  have h2 : Filter.Tendsto (fun n : ℕ ↦ 4 - 2 / (n : ℝ)) Filter.atTop (nhds (4 - 2 * 0)) := by
+    simpa only [div_eq_mul_inv] using tendsto_const_nhds.sub (tendsto_const_nhds.mul hinv)
+  convert Filter.Tendsto.div h1 h2 (by norm_num) using 1
+  norm_num
 
 /-- **Proposition 3.3 (total).** The total number of orbits over `𝒞_n` is `C_{n+1} - C_n`. -/
 theorem sum_numOrbits_decOrderPres (n : ℕ) :
