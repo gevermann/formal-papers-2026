@@ -6,7 +6,7 @@ project:
   name: "arxiv-2611.22290"
   description: "Lean 4 formalization of \"A Little Advice Suffices: Diffie-Hellman Is as Hard as Discrete Logarithm\" (arxiv:2611.22290)."
   authors:
-    - "Google DeepMind"
+    - "Gunnar Evermann"
   license: "Apache-2.0"
 
 sources:

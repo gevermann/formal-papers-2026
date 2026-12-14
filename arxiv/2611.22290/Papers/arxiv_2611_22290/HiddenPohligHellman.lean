@@ -54,7 +54,7 @@ private lemma le_maxExp {m : ℕ} (f : Fin m → ℕ) (i : Fin m) : f i ≤ maxE
 /-- Single digit-recovery step at level `j` of Lemma 7 (`sec_reduction.tex:45–51`):
 searches `c : Fin m → Fin q` (with `c i = 0` when `f i ≤ j`) to match `Δ`,
 returning `(c, comparisonCount)`. -/
-noncomputable def phFindDigits {H : Type*} [AddCommGroup H] [DecidableEq H]
+@[expose] noncomputable def phFindDigits {H : Type*} [AddCommGroup H] [DecidableEq H]
     {q m : ℕ} {f : Fin m → ℕ} (B : AbelianQGroupBasis H q m f) (j : ℕ) (Δ : H) :
     (Fin m → ℕ) × ℕ :=
   let candidates : List (Fin m → Fin q) :=
@@ -82,7 +82,7 @@ private lemma phFindDigits_snd_le {H : Type*} [AddCommGroup H] [DecidableEq H]
 
 /-- Recursive downward loop from `j = fMax` down to `target`: `phDown B R fMax steps`
 processes levels `fMax - 1, fMax - 2, …, fMax - steps`. -/
-noncomputable def phDown {H : Type*} [AddCommGroup H] [DecidableEq H]
+@[expose] noncomputable def phDown {H : Type*} [AddCommGroup H] [DecidableEq H]
     {q m : ℕ} {f : Fin m → ℕ} (B : AbelianQGroupBasis H q m f) (R : H) (fMax : ℕ) :
     ℕ → (Fin m → ℕ) × ℕ
   | 0 => (fun _ ↦ 0, 0)
@@ -98,7 +98,7 @@ noncomputable def phDown {H : Type*} [AddCommGroup H] [DecidableEq H]
 
 /-- Digit-by-digit Pohlig–Hellman algorithm (`lem:ph`, `sec_reduction.tex:42–52`),
 returning `(κ, comparisonCount)`. -/
-noncomputable def hiddenPohligHellman {H : Type*} [AddCommGroup H] [DecidableEq H]
+@[expose] noncomputable def hiddenPohligHellman {H : Type*} [AddCommGroup H] [DecidableEq H]
     {q m : ℕ} {f : Fin m → ℕ} (B : AbelianQGroupBasis H q m f) (R : H) :
     (Fin m → ℕ) × ℕ :=
   phDown B R (maxExp f) (maxExp f)

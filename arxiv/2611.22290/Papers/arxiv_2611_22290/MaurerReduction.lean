@@ -11,6 +11,7 @@ module
 -/
 
 public import Papers.arxiv_2611_22290.BlackBoxField
+public import Papers.arxiv_2611_22290.CantorBBF
 public import Papers.arxiv_2611_22290.HiddenPohligHellman
 public import Mathlib.Algebra.Polynomial.Eval.Defs
 public import Mathlib.Data.Nat.Factorization.Basic
@@ -53,10 +54,11 @@ theorem adviceBitBudget_eq (ℓ : ℕ) : adviceBitBudget ℓ = 30 * ℓ + 12 := 
   simp only [adviceBitBudget]
   ring
 
-/-- Abstract genus-2 Jacobian advice record `σ_p` for prime `p`
-(`sec_reduction.tex:8–29`): a quintic `f ∈ 𝔽_p[X]`, a 4-generator basis
+/-- Genus-2 Jacobian advice record `σ_p` for prime `p`
+(`sec_reduction.tex:8–29`): a squarefree monic quintic `f ∈ 𝔽_p[X]`, a 4-generator basis
 `(B_1, …, B_4)` of `J_f(𝔽_p)` with `n_1 ∣ n_2 ∣ n_3 ∣ n_4`, a quadratic
-non-residue `ξ`, and the reduced Mumford embedding `[(a', b) - ∞] ↦ (X - a', b)`. -/
+non-residue `ξ`, and an explicit group isomorphism `toMumford : J ≃ ReducedMumford (ZMod p) f`
+intertwining `0`, `+`, `-` with Cantor's algorithm. -/
 structure Genus2CurveData (p : ℕ) [Fact p.Prime] where
   /-- Jacobian group `J_f(𝔽_p)`. -/
   J : Type*
@@ -66,8 +68,12 @@ structure Genus2CurveData (p : ℕ) [Fact p.Prime] where
   [decEq : DecidableEq J]
   /-- Quintic polynomial `f ∈ 𝔽_p[X]`. -/
   f : Polynomial (ZMod p)
+  /-- `f` is monic. -/
+  f_monic : f.Monic
   /-- `f` has degree `5`. -/
   f_deg : f.natDegree = 5
+  /-- `f` is squarefree (defines a smooth genus-2 hyperelliptic curve). -/
+  f_sqfree : Squarefree f
   /-- Basis orders `n₁, n₂, n₃, n₄`. -/
   orders : Fin 4 → ℕ
   /-- Each `n_i` is positive. -/
@@ -84,12 +90,16 @@ structure Genus2CurveData (p : ℕ) [Fact p.Prime] where
   ξ : ZMod p
   /-- `ξ` is not a square in `𝔽_p`. -/
   ξ_nonsquare : ¬IsSquare ξ
-  /-- Mumford embedding `(a', b) ↦ [(a', b) - ∞] ∈ J` for `b² = f(a')`. -/
-  embed : (a' b : ZMod p) → b ^ 2 = f.eval a' → J
-  /-- Extracting `a'` from the reduced Mumford representation `(X - a', b)`. -/
-  xCoord : J → ZMod p
-  /-- Soundness of `xCoord` on `embed a' b h`. -/
-  xCoord_embed : ∀ (a' b : ZMod p) (h : b ^ 2 = f.eval a'), xCoord (embed a' b h) = a'
+  /-- Equivalence between `J` and reduced Mumford divisors `(u, v)` on `y² = f(x)`. -/
+  toMumford : J ≃ ReducedMumford (ZMod p) f
+  /-- `0 ∈ J` corresponds to `(1, 0)`. -/
+  toMumford_zero : toMumford 0 = ReducedMumford.zero f
+  /-- Addition in `J` corresponds to Cantor's composition + reduction algorithm. -/
+  toMumford_add : ∀ x y : J,
+    toMumford (x + y) = cantorAdd f f_deg (toMumford x) (toMumford y)
+  /-- Negation in `J` corresponds to `-(u, v) = (u, -v)`. -/
+  toMumford_neg : ∀ x : J,
+    toMumford (-x) = cantorNeg f (toMumford x)
   /-- Weil-bound lower bound on good shifts: for `p ≥ 150`, at least `p / 3` elements
   `r ∈ 𝔽_p` make `f(r)` a square (`sec_reduction.tex:26–27`). -/
   weil_density : 150 ≤ p →
@@ -651,25 +661,343 @@ theorem maurerSylowCRT_spec {p : ℕ} [Fact p.Prime] (σ : Genus2CurveData p) (D
     simp only [mkRes, hq_prime, ↓reduceDIte]
     exact hph.right.right
 
-/-- Full Maurer extraction from an embedded point `D = embed (a + r) b h`
-(`sec_reduction.tex:61–65`): runs `maurerSylowCRT` and reads off `xCoord E - r`. -/
-noncomputable def maurerExtract {p : ℕ} [Fact p.Prime] (σ : Genus2CurveData p)
-    (D : σ.J) (r : ZMod p) : ZMod p × ℕ :=
-  let res := maurerSylowCRT σ D
-  (σ.xCoord res.fst - r, res.snd)
+private lemma encodeMumford_toMumford_inj {p : ℕ} [Fact p.Prime] {Enc : Type*}
+    (bbf : BlackBoxField p Enc) (σ : Genus2CurveData p) :
+    Function.Injective (fun x : σ.J ↦ encodeMumford bbf (σ.toMumford x)) :=
+  (encodeMumford_injective bbf).comp σ.toMumford.injective
+
+/-- Sum of 4 encoded Mumford divisors via `bbfCantorAdd`. -/
+def bbfCantorSum4 {p : ℕ} [Fact p.Prime] {Enc : Type*} [DecidableEq Enc]
+    (bbf : BlackBoxField p Enc) (f_enc : List Enc)
+    (v : Fin 4 → EncodedMumford Enc) : EncodedMumford Enc :=
+  bbfCantorAdd bbf f_enc (bbfCantorAdd bbf f_enc (bbfCantorAdd bbf f_enc (v 0) (v 1)) (v 2)) (v 3)
+
+private lemma bbfCantorSum4_spec {p : ℕ} [Fact p.Prime] {Enc : Type*} [DecidableEq Enc]
+    (bbf : BlackBoxField p Enc) (σ : Genus2CurveData p) (x : Fin 4 → σ.J) :
+    bbfCantorSum4 bbf (encodePoly bbf σ.f) (fun i ↦ encodeMumford bbf (σ.toMumford (x i))) =
+      encodeMumford bbf (σ.toMumford (∑ i : Fin 4, x i)) := by
+  simp only [bbfCantorSum4, bbfCantorAdd_spec bbf σ.f σ.f_deg, ← σ.toMumford_add,
+    Fin.sum_univ_four, add_assoc]
+
+/-- Encoded single digit-recovery step at level `j` in `EncodedMumford Enc`. -/
+noncomputable def bbfPhFindDigits {p : ℕ} [Fact p.Prime] {Enc : Type*} [DecidableEq Enc]
+    (bbf : BlackBoxField p Enc) (f_enc : List Enc) (q : ℕ) (e : Fin 4 → ℕ)
+    (qBasis : Fin 4 → EncodedMumford Enc) (j : ℕ) (Δ_enc : EncodedMumford Enc) :
+    (Fin 4 → ℕ) × ℕ :=
+  let candidates : List (Fin 4 → Fin q) :=
+    (Fintype.elems : Finset (Fin 4 → Fin q)).toList.filter
+      (fun c ↦ ∀ i : Fin 4, e i ≤ j → (c i : ℕ) = 0)
+  let matchPred (c : Fin 4 → Fin q) : Bool :=
+    decide (Δ_enc = bbfCantorSum4 bbf f_enc
+      (fun i ↦ bbfCantorSMul bbf f_enc ((c i : ℕ) * q ^ (e i - 1)) (qBasis i)))
+  match candidates.find? (fun c ↦ matchPred c) with
+  | some c => (fun i ↦ (c i : ℕ), candidates.length)
+  | none => (fun _ ↦ 0, candidates.length)
+
+private lemma bbfPhFindDigits_eq {p : ℕ} [Fact p.Prime] {Enc : Type*} [DecidableEq Enc]
+    (bbf : BlackBoxField p Enc) (σ : Genus2CurveData p) {q : ℕ} (hq : q.Prime)
+    (j : ℕ) (Δ : qSylowSubgroup σ q) :
+    bbfPhFindDigits bbf (encodePoly bbf σ.f) q (fun i ↦ (σ.orders i).factorization q)
+      (fun i ↦ encodeMumford bbf (σ.toMumford ((qSylowBasis σ hq).basis i : σ.J))) j
+      (encodeMumford bbf (σ.toMumford (Δ : σ.J))) =
+      phFindDigits (qSylowBasis σ hq) j Δ := by
+  let B := qSylowBasis σ hq
+  let encJ : σ.J → EncodedMumford Enc := fun x ↦ encodeMumford bbf (σ.toMumford x)
+  have henc_inj : Function.Injective encJ := encodeMumford_toMumford_inj bbf σ
+  have hpred : ∀ c : Fin 4 → Fin q,
+      decide (encJ (Δ : σ.J) = bbfCantorSum4 bbf (encodePoly bbf σ.f)
+        (fun i ↦ bbfCantorSMul bbf (encodePoly bbf σ.f)
+          ((c i : ℕ) * q ^ ((σ.orders i).factorization q - 1))
+          (encJ ((B.basis i : qSylowSubgroup σ q) : σ.J)))) =
+      decide (Δ = ∑ i : Fin 4, (c i : ℕ) •
+        ((q ^ ((σ.orders i).factorization q - 1)) • B.basis i)) := by
+    intro c
+    have hrhs : bbfCantorSum4 bbf (encodePoly bbf σ.f)
+        (fun i ↦ bbfCantorSMul bbf (encodePoly bbf σ.f)
+          ((c i : ℕ) * q ^ ((σ.orders i).factorization q - 1))
+          (encJ ((B.basis i : qSylowSubgroup σ q) : σ.J))) =
+        encJ ((∑ i : Fin 4, (c i : ℕ) •
+          ((q ^ ((σ.orders i).factorization q - 1)) • B.basis i) : qSylowSubgroup σ q) : σ.J) := by
+      have hsmul : ∀ i : Fin 4,
+          bbfCantorSMul bbf (encodePoly bbf σ.f)
+            ((c i : ℕ) * q ^ ((σ.orders i).factorization q - 1))
+            (encJ ((B.basis i : qSylowSubgroup σ q) : σ.J)) =
+          encJ (((c i : ℕ) • ((q ^ ((σ.orders i).factorization q - 1)) • B.basis i) :
+            qSylowSubgroup σ q) : σ.J) := by
+        intro i
+        rw [bbfCantorSMul_spec bbf σ.f_deg σ.toMumford σ.toMumford_zero σ.toMumford_add]
+        congr 2
+        rw [AddSubgroup.coe_nsmul, AddSubgroup.coe_nsmul, ← mul_nsmul']
+      simp_rw [hsmul]
+      rw [bbfCantorSum4_spec bbf σ]
+      push_cast
+      rfl
+    rw [hrhs]
+    exact Bool.eq_iff_iff.mpr (by
+      simp only [decide_eq_true_eq]
+      exact henc_inj.eq_iff.trans SetLike.coe_eq_coe)
+  simp only [bbfPhFindDigits, phFindDigits]
+  simp only [B, encJ] at hpred
+  simp_rw [hpred]
+  split <;> rename_i h1 <;> split <;> rename_i h2
+  · have heq : some _ = some _ := h1.symm.trans (by convert h2)
+    cases heq
+    rfl
+  · exfalso
+    have : some _ = none := h1.symm.trans (by convert h2)
+    cases this
+  · exfalso
+    have : none = some _ := h1.symm.trans (by convert h2)
+    cases this
+  · rfl
+
+/-- Recursive downward Pohlig–Hellman loop in `EncodedMumford Enc`. -/
+noncomputable def bbfPhDown {p : ℕ} [Fact p.Prime] {Enc : Type*} [DecidableEq Enc]
+    (bbf : BlackBoxField p Enc) (f_enc : List Enc) (q : ℕ) (e : Fin 4 → ℕ)
+    (qBasis : Fin 4 → EncodedMumford Enc) (R_enc : EncodedMumford Enc) (fMax : ℕ) :
+    ℕ → (Fin 4 → ℕ) × ℕ
+  | 0 => (fun _ ↦ 0, 0)
+  | k + 1 =>
+    let prev := bbfPhDown bbf f_enc q e qBasis R_enc fMax k
+    let j := fMax - (k + 1)
+    let Rj := bbfCantorSMul bbf f_enc (q ^ j) R_enc
+    let sumTerm := bbfCantorSum4 bbf f_enc
+      (fun i ↦ bbfCantorSMul bbf f_enc (prev.fst i * q ^ j) (qBasis i))
+    let Δ_enc := bbfCantorAdd bbf f_enc Rj (bbfCantorNeg bbf sumTerm)
+    let res := bbfPhFindDigits bbf f_enc q e qBasis j Δ_enc
+    let κ' := fun i : Fin 4 ↦
+      if j < e i then prev.fst i + res.fst i * q ^ (e i - 1 - j) else 0
+    (κ', prev.snd + res.snd)
+
+private lemma bbfPhDown_eq {p : ℕ} [Fact p.Prime] {Enc : Type*} [DecidableEq Enc]
+    (bbf : BlackBoxField p Enc) (σ : Genus2CurveData p) {q : ℕ} (hq : q.Prime)
+    (R : qSylowSubgroup σ q) (fMax k : ℕ) :
+    bbfPhDown bbf (encodePoly bbf σ.f) q (fun i ↦ (σ.orders i).factorization q)
+      (fun i ↦ encodeMumford bbf (σ.toMumford ((qSylowBasis σ hq).basis i : σ.J)))
+      (encodeMumford bbf (σ.toMumford (R : σ.J))) fMax k =
+      phDown (qSylowBasis σ hq) R fMax k := by
+  induction k with
+  | zero => rfl
+  | succ k ih =>
+    simp only [bbfPhDown, phDown, ih]
+    set B := qSylowBasis σ hq
+    set prev := phDown B R fMax k
+    set j := fMax - (k + 1)
+    have hΔ : bbfCantorAdd bbf (encodePoly bbf σ.f)
+        (bbfCantorSMul bbf (encodePoly bbf σ.f) (q ^ j)
+          (encodeMumford bbf (σ.toMumford (R : σ.J))))
+        (bbfCantorNeg bbf (bbfCantorSum4 bbf (encodePoly bbf σ.f)
+          (fun i ↦ bbfCantorSMul bbf (encodePoly bbf σ.f) (prev.fst i * q ^ j)
+            (encodeMumford bbf (σ.toMumford ((B.basis i : qSylowSubgroup σ q) : σ.J)))))) =
+        encodeMumford bbf (σ.toMumford (((q ^ j) • R -
+          ∑ i : Fin 4, prev.fst i • ((q ^ j) • B.basis i) : qSylowSubgroup σ q) : σ.J)) := by
+      have hRj : bbfCantorSMul bbf (encodePoly bbf σ.f) (q ^ j)
+          (encodeMumford bbf (σ.toMumford (R : σ.J))) =
+          encodeMumford bbf (σ.toMumford (((q ^ j) • R : qSylowSubgroup σ q) : σ.J)) := by
+        rw [bbfCantorSMul_spec bbf σ.f_deg σ.toMumford σ.toMumford_zero σ.toMumford_add]
+        rfl
+      have hterm : ∀ i : Fin 4,
+          bbfCantorSMul bbf (encodePoly bbf σ.f) (prev.fst i * q ^ j)
+            (encodeMumford bbf (σ.toMumford ((B.basis i : qSylowSubgroup σ q) : σ.J))) =
+          encodeMumford bbf (σ.toMumford
+            ((prev.fst i • ((q ^ j) • B.basis i) : qSylowSubgroup σ q) : σ.J)) := by
+        intro i
+        rw [bbfCantorSMul_spec bbf σ.f_deg σ.toMumford σ.toMumford_zero σ.toMumford_add]
+        congr 2
+        rw [AddSubgroup.coe_nsmul, AddSubgroup.coe_nsmul, ← mul_nsmul']
+      simp_rw [hterm]
+      rw [bbfCantorSum4_spec bbf σ, bbfCantorNeg_spec bbf σ.f, ← σ.toMumford_neg,
+        hRj, bbfCantorAdd_spec bbf σ.f σ.f_deg, ← σ.toMumford_add]
+      congr 2
+      simp only [sub_eq_add_neg, AddSubgroup.coe_add, AddSubgroup.coe_neg]
+      push_cast
+      rfl
+    rw [hΔ, bbfPhFindDigits_eq]
+
+/-- Digit-by-digit Pohlig–Hellman in `EncodedMumford Enc`. -/
+noncomputable def bbfHiddenPohligHellman {p : ℕ} [Fact p.Prime] {Enc : Type*} [DecidableEq Enc]
+    (bbf : BlackBoxField p Enc) (f_enc : List Enc) (q : ℕ) (e : Fin 4 → ℕ)
+    (qBasis : Fin 4 → EncodedMumford Enc) (R_enc : EncodedMumford Enc) :
+    (Fin 4 → ℕ) × ℕ :=
+  bbfPhDown bbf f_enc q e qBasis R_enc (maxExp e) (maxExp e)
+
+/-- Steps 2–3 of Maurer's reduction executed entirely in `EncodedMumford Enc`,
+returning `(k, totalComps)` where `k : Fin 4 → ℕ` are the CRT coefficients. -/
+noncomputable def bbfMaurerSylowCRT {p : ℕ} [Fact p.Prime] {Enc : Type*} [DecidableEq Enc]
+    (bbf : BlackBoxField p Enc) (σ : Genus2CurveData p)
+    (D_enc : EncodedMumford Enc) : (Fin 4 → ℕ) × ℕ :=
+  let N := σ.totalOrder
+  let primes := N.primeFactors.toList
+  let f_enc := encodePoly bbf σ.f
+  let B_enc : Fin 4 → EncodedMumford Enc :=
+    fun i ↦ encodeMumford bbf (σ.toMumford (σ.basis i))
+  let phResults : List (ℕ × (Fin 4 → ℕ) × ℕ) :=
+    primes.map fun q ↦
+      let cof := sylowCofactor N q
+      let Dq_enc := bbfCantorSMul bbf f_enc cof D_enc
+      let qBasis := fun i : Fin 4 ↦ bbfCantorSMul bbf f_enc cof (B_enc i)
+      let res := bbfHiddenPohligHellman bbf f_enc q
+        (fun i ↦ (σ.orders i).factorization q) qBasis Dq_enc
+      (q, res.fst, res.snd)
+  let κLookup (i : Fin 4) (q : ℕ) : ℕ :=
+    match phResults.find? (fun t ↦ t.fst == q) with
+    | some t => t.snd.fst i
+    | none => 0
+  let k : Fin 4 → ℕ := fun i ↦
+    crtList (κLookup i) (primes.map fun q ↦ (q, q ^ ((σ.orders i).factorization q)))
+  let totalComps : ℕ := (phResults.map fun t ↦ t.snd.snd).sum
+  (k, totalComps)
+
+private lemma bbfMaurerSylowCRT_eq {p : ℕ} [Fact p.Prime] {Enc : Type*} [DecidableEq Enc]
+    (bbf : BlackBoxField p Enc) (σ : Genus2CurveData p) (D : σ.J) :
+    let res := bbfMaurerSylowCRT bbf σ (encodeMumford bbf (σ.toMumford D))
+    ∑ i : Fin 4, res.fst i • σ.basis i = (maurerSylowCRT σ D).fst ∧
+    res.snd = (maurerSylowCRT σ D).snd := by
+  dsimp only [bbfMaurerSylowCRT, maurerSylowCRT]
+  set N := σ.totalOrder
+  set primes := N.primeFactors.toList
+  have hph_eq : ∀ q ∈ primes,
+      (let cof := sylowCofactor N q
+       let Dq_enc := bbfCantorSMul bbf (encodePoly bbf σ.f) cof
+         (encodeMumford bbf (σ.toMumford D))
+       let qBasis := fun i : Fin 4 ↦ bbfCantorSMul bbf (encodePoly bbf σ.f) cof
+         (encodeMumford bbf (σ.toMumford (σ.basis i)))
+       let res := bbfHiddenPohligHellman bbf (encodePoly bbf σ.f) q
+         (fun i ↦ (σ.orders i).factorization q) qBasis Dq_enc
+       (q, res.fst, res.snd)) =
+      (if hq : q.Prime then
+        let Dq : qSylowSubgroup σ q :=
+          ⟨sylowCofactor N q • D, sylowCofactor_nsmul_mem σ q D⟩
+        let res := hiddenPohligHellman (qSylowBasis σ hq) Dq
+        (q, res.fst, res.snd)
+       else (q, fun _ ↦ 0, 0)) := by
+    intro q hq_mem
+    have hq : q.Prime := (Nat.mem_primeFactors.mp (Finset.mem_toList.mp hq_mem)).left
+    simp only [hq, ↓reduceDIte]
+    have hDq : bbfCantorSMul bbf (encodePoly bbf σ.f) (sylowCofactor N q)
+        (encodeMumford bbf (σ.toMumford D)) =
+        encodeMumford bbf (σ.toMumford ((⟨sylowCofactor N q • D,
+          sylowCofactor_nsmul_mem σ q D⟩ : qSylowSubgroup σ q) : σ.J)) := by
+      rw [bbfCantorSMul_spec bbf σ.f_deg σ.toMumford σ.toMumford_zero σ.toMumford_add]
+    have hBq : (fun i : Fin 4 ↦ bbfCantorSMul bbf (encodePoly bbf σ.f) (sylowCofactor N q)
+        (encodeMumford bbf (σ.toMumford (σ.basis i)))) =
+        (fun i : Fin 4 ↦ encodeMumford bbf (σ.toMumford
+          (((qSylowBasis σ hq).basis i : qSylowSubgroup σ q) : σ.J))) := by
+      ext1 i
+      rw [bbfCantorSMul_spec bbf σ.f_deg σ.toMumford σ.toMumford_zero σ.toMumford_add]
+      rfl
+    dsimp only [bbfHiddenPohligHellman, hiddenPohligHellman]
+    rw [hDq, hBq, bbfPhDown_eq]
+  have hlist : primes.map (fun q ↦
+      let cof := sylowCofactor N q
+      let Dq_enc := bbfCantorSMul bbf (encodePoly bbf σ.f) cof
+        (encodeMumford bbf (σ.toMumford D))
+      let qBasis := fun i : Fin 4 ↦ bbfCantorSMul bbf (encodePoly bbf σ.f) cof
+        (encodeMumford bbf (σ.toMumford (σ.basis i)))
+      let res := bbfHiddenPohligHellman bbf (encodePoly bbf σ.f) q
+        (fun i ↦ (σ.orders i).factorization q) qBasis Dq_enc
+      (q, res.fst, res.snd)) =
+      primes.map (fun q ↦
+        if hq : q.Prime then
+          let Dq : qSylowSubgroup σ q :=
+            ⟨sylowCofactor N q • D, sylowCofactor_nsmul_mem σ q D⟩
+          let res := hiddenPohligHellman (qSylowBasis σ hq) Dq
+          (q, res.fst, res.snd)
+        else (q, fun _ ↦ 0, 0)) :=
+    List.map_congr_left hph_eq
+  rw [hlist]
+  exact ⟨rfl, rfl⟩
+
+/-- Full black-box Maurer extraction (`sec_reduction.tex:30–65`):
+takes `bbf : BlackBoxField p Enc`, advice `σ`, encoded challenge `target`
+(`= bbf.encode a`), and shift `r : ZMod p` (without `a` or `b` in the clear!):
+1. Computes `enc(a + r) = bbf.addOp target (bbfEncodeZMod bbf r)` and
+   `enc(f(a + r)) = bbfEvalPoly bbf (encodePoly bbf σ.f) enc(a + r)`.
+2. Takes the square root `enc(b) = bbfSqrt bbf σ.ξ enc(f(a + r))` via Tonelli–Shanks.
+3. Forms the encoded Mumford divisor `D_enc = (X - enc(a + r), enc(b))`.
+4. Runs `bbfMaurerSylowCRT` in `EncodedMumford Enc` to obtain `k : Fin 4 → ℕ`.
+5. Computes `E = ∑ i, k i • B_i` in `σ.J` and reads off `-(toMumford E).u.coeff 0 - r`. -/
+noncomputable def maurerExtractBBF {p : ℕ} [Fact p.Prime] {Enc : Type*} [DecidableEq Enc]
+    (bbf : BlackBoxField p Enc) (σ : Genus2CurveData p)
+    (target : Enc) (r : ZMod p) : ZMod p × ℕ :=
+  let enc_a' := bbf.addOp target (bbfEncodeZMod bbf r)
+  let enc_fa' := bbfEvalPoly bbf (encodePoly bbf σ.f) enc_a'
+  let enc_b := bbfSqrt bbf σ.ξ enc_fa'
+  let D_enc := bbfAffineMumford bbf enc_a' enc_b
+  let res := bbfMaurerSylowCRT bbf σ D_enc
+  let E := ∑ i : Fin 4, res.fst i • σ.basis i
+  (-(σ.toMumford E).u.coeff 0 - r, res.snd)
+
+/-- Maurer extraction instantiated with the Diffie–Hellman black-box field
+`dhBlackBoxField g p hg oracle`, receiving only `(oracle, σ, target, r)`. -/
+noncomputable def maurerExtractDH {G : Type*} [Group G] [DecidableEq G]
+    (g : G) (p : ℕ) [Fact p.Prime] (hg : orderOf g = p)
+    (oracle : DiffieHellmanOracle G g p) (σ : Genus2CurveData p)
+    (target : G) (r : ZMod p) : ZMod p × ℕ :=
+  maurerExtractBBF (dhBlackBoxField g p hg oracle) σ target r
+
+/-- **Theorem 1 (BBF form, `thm:main`, `main.tex:103–108`)**:
+Given any `bbf : BlackBoxField p Enc`, advice `σ : Genus2CurveData p`,
+encoded challenge `target = bbf.encode a`, and shift `r : ZMod p` such that
+`IsSquare (σ.f.eval (a + r))`, `maurerExtractBBF bbf σ target r` recovers `a`
+with comparison count at most `∑_{q ∈ N.primeFactors} maxExp (v_q(n_i)) * q^4`. -/
+theorem thm_main_bbf {p : ℕ} [Fact p.Prime] {Enc : Type*} [DecidableEq Enc]
+    (bbf : BlackBoxField p Enc) (σ : Genus2CurveData p)
+    (target : Enc) (r a : ZMod p) (htarget : target = bbf.encode a)
+    (hsq : IsSquare (σ.f.eval (a + r))) :
+    let res := maurerExtractBBF bbf σ target r
+    res.fst = a ∧
+    res.snd ≤ ∑ q ∈ σ.totalOrder.primeFactors,
+      maxExp (fun i ↦ (σ.orders i).factorization q) * q ^ 4 := by
+  have henc_a' : bbf.addOp target (bbfEncodeZMod bbf r) = bbf.encode (a + r) := by
+    rw [htarget, bbfEncodeZMod_spec, bbf.add_spec]
+  have henc_fa' : bbfEvalPoly bbf (encodePoly bbf σ.f)
+      (bbf.addOp target (bbfEncodeZMod bbf r)) = bbf.encode (σ.f.eval (a + r)) := by
+    rw [henc_a', bbfEvalPoly_spec]
+  have hp2 : p ≠ 2 := by
+    intro hp2
+    subst hp2
+    apply σ.ξ_nonsquare
+    have hval : σ.ξ.val = 0 ∨ σ.ξ.val = 1 := by
+      have := ZMod.val_lt σ.ξ
+      omega
+    rcases hval with h0 | h1
+    · exact ⟨0, by rw [← ZMod.natCast_zmod_val σ.ξ, h0]; norm_num⟩
+    · exact ⟨1, by rw [← ZMod.natCast_zmod_val σ.ξ, h1]; norm_num⟩
+  obtain ⟨b, hsqrt, hb⟩ := bbfSqrt_spec bbf hp2 σ.ξ σ.ξ_nonsquare (σ.f.eval (a + r)) hsq
+  let D : σ.J := σ.toMumford.symm (affineMumford σ.f (a + r) b hb)
+  have hD_enc : bbfAffineMumford bbf (bbf.addOp target (bbfEncodeZMod bbf r))
+      (bbfSqrt bbf σ.ξ (bbfEvalPoly bbf (encodePoly bbf σ.f)
+        (bbf.addOp target (bbfEncodeZMod bbf r)))) =
+      encodeMumford bbf (σ.toMumford D) := by
+    rw [henc_a', bbfEvalPoly_spec, hsqrt, bbfAffineMumford_spec bbf σ.f (a + r) b hb]
+    simp [D]
+  obtain ⟨hE, hcomp⟩ := maurerSylowCRT_spec σ D
+  obtain ⟨hcrt_E, hcrt_snd⟩ := bbfMaurerSylowCRT_eq bbf σ D
+  refine ⟨?_, ?_⟩
+  · dsimp only [maurerExtractBBF]
+    rw [hD_enc, hcrt_E, hE]
+    simp only [D, Equiv.apply_symm_apply, affineMumford_u]
+    simp [Polynomial.coeff_X, Polynomial.coeff_C]
+  · dsimp only [maurerExtractBBF]
+    rw [hD_enc, hcrt_snd]
+    exact hcomp
 
 /-- **Theorem 1 (`thm:main`, `main.tex:103–108`)**:
 Given prime `p`, advice `σ : Genus2CurveData p`, cyclic group `G = ⟨g⟩` of order `p`
-with a Diffie–Hellman oracle, and any shift `r : ZMod p` such that `f(a + r) = b²`:
+with a Diffie–Hellman oracle, challenge `target = g ^ a.val`, and any shift `r : ZMod p`
+such that `IsSquare (σ.f.eval (a + r))`:
 1. The advice bit budget satisfies `adviceBitBudget (bitLen p) = 30 * bitLen p + 12`.
-2. `maurerExtract σ (σ.embed (a + r) b h) r` recovers `a` exactly.
+2. `maurerExtractDH g p hg oracle σ target r` (which receives only `oracle`, `σ`, `target`, `r`)
+   recovers `a` exactly.
 3. The Sylow Pohlig–Hellman comparison count is at most
    `∑_{q ∈ N.primeFactors} maxExp (v_q(n_i)) * q^4`.
-4. When `150 ≤ p`, at least `p / 3` shifts `r ∈ 𝔽_p` make `f(a + r)` a square. -/
-theorem thm_main {G : Type*} [Group G] (g : G) (p : ℕ) [hp : Fact p.Prime]
+4. When `150 ≤ p`, at least `p / 3` shifts `r' ∈ 𝔽_p` make `f(a + r')` a square. -/
+theorem thm_main {G : Type*} [Group G] [DecidableEq G] (g : G) (p : ℕ) [hp : Fact p.Prime]
     (hg : orderOf g = p) (oracle : DiffieHellmanOracle G g p)
-    (σ : Genus2CurveData p) (a r b : ZMod p) (hb : b ^ 2 = σ.f.eval (a + r)) :
-    let res := maurerExtract σ (σ.embed (a + r) b hb) r
+    (σ : Genus2CurveData p) (target : G) (r a : ZMod p)
+    (htarget : target = g ^ a.val) (hsq : IsSquare (σ.f.eval (a + r))) :
+    let res := maurerExtractDH g p hg oracle σ target r
     adviceBitBudget (bitLen p) = 30 * bitLen p + 12 ∧
     res.fst = a ∧
     res.snd ≤ ∑ q ∈ σ.totalOrder.primeFactors,
@@ -677,22 +1005,21 @@ theorem thm_main {G : Type*} [Group G] (g : G) (p : ℕ) [hp : Fact p.Prime]
     (150 ≤ p → p ≤ 3 * (Finset.univ.filter fun r' : ZMod p ↦
       IsSquare (σ.f.eval (a + r'))).card) ∧
     (∃ bbf : BlackBoxField p G, ∀ x : ZMod p, bbf.encode x = g ^ x.val) := by
-  obtain ⟨hE, hcomp⟩ := maurerSylowCRT_spec σ (σ.embed (a + r) b hb)
-  obtain ⟨bbf, henc, _⟩ := lem_dh_bbf g p hg oracle
-  refine ⟨adviceBitBudget_eq (bitLen p), ?_, hcomp, ?_, ⟨bbf, henc⟩⟩
-  · dsimp only [maurerExtract]
-    rw [hE, σ.xCoord_embed, add_sub_cancel_right]
-  · intro hp150
-    have hbij : (Finset.univ.filter fun r' : ZMod p ↦ IsSquare (σ.f.eval (a + r'))).card =
-        (Finset.univ.filter fun u : ZMod p ↦ IsSquare (σ.f.eval u)).card := by
-      refine Finset.card_bij (fun r' _ ↦ a + r') (fun r' hr' ↦ ?_)
-        (fun r₁ _ r₂ _ h ↦ add_left_cancel h) (fun u hu ↦ ?_)
-      · simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hr' ⊢
-        exact hr'
-      · simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hu
-        exact ⟨u - a, by simpa [sub_eq_add_neg, add_assoc] using hu, by ring⟩
-    rw [hbij]
-    exact σ.weil_density hp150
+  have hbbf_res := thm_main_bbf (dhBlackBoxField g p hg oracle) σ target r a
+    (htarget.trans (dhBlackBoxField_encode g p hg oracle a).symm) hsq
+  refine ⟨adviceBitBudget_eq (bitLen p), hbbf_res.1, hbbf_res.2, ?_,
+    ⟨dhBlackBoxField g p hg oracle, dhBlackBoxField_encode g p hg oracle⟩⟩
+  intro hp150
+  have hbij : (Finset.univ.filter fun r' : ZMod p ↦ IsSquare (σ.f.eval (a + r'))).card =
+      (Finset.univ.filter fun u : ZMod p ↦ IsSquare (σ.f.eval u)).card := by
+    refine Finset.card_bij (fun r' _ ↦ a + r') (fun r' hr' ↦ ?_)
+      (fun r₁ _ r₂ _ h ↦ add_left_cancel h) (fun u hu ↦ ?_)
+    · simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hr' ⊢
+      exact hr'
+    · simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hu
+      exact ⟨u - a, by simpa [sub_eq_add_neg, add_assoc] using hu, by ring⟩
+  rw [hbij]
+  exact σ.weil_density hp150
 
 end
 
