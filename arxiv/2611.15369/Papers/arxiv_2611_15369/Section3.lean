@@ -3,7 +3,7 @@ module
 /- Source paper attribution (adapted work):
    Adapted (AI-generated Lean 4 formalization) from: Peter M. Higgins, "Combinatorial results
    for semigroups of order-preserving mappings", arXiv:2611.15369 (v1),
-   https://arxiv.org/licenses/by/4.0/. Original paper copyright (c) 2026 the author(s), licensed
+   https://arxiv.org/abs/2611.15369. Original paper copyright (c) 2026 the author(s), licensed
    under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), provided without warranties
    (see https://creativecommons.org/licenses/by/4.0/legalcode). Modifications: mathematical
    statements and proofs translated and formalized in Lean 4; no endorsement by the original

@@ -19,10 +19,11 @@ The formalization covers Sections 1–3:
   indecomposable proportion `(n+1)/(2(2n-1))` (strictly decreasing to `1/4`, Proposition 3.2), mean
   orbit count `3n/(n+2)` (Proposition 3.3), orbit counts and recurrence `NC(n, k)` (Lemma 3.4),
   orbit distribution `(3.9)` with limiting distribution `k/2^{k+1}`, moments, mean `3`, variance `4`
-  (corrected from `2`), and limiting modes `{1, 2}` (Theorem 3.8), monotonicity `p(n, k)`
-  comparison (Lemma 3.11), orbit distribution `(3.13)` on `𝒪_n` with recurrence (Lemma 3.15),
+  (corrected from `2`), and limiting modes `{1, 2}` (Theorem 3.8), comparison of `p_C(n, k)` with
+  `k / 2^{k+1}` (Lemma 3.11), orbit distribution `(3.13)` on `𝒪_n` with recurrence (Lemma 3.15),
   repaired mode / bimodal theorem, minimum at `k = n`, and asymptotic `p(n, k) ~ 2k/n` (Theorem
-  3.12), and the idempotent count `|E(𝒞_n)| = F_{2n-1}` (Theorem 3.19).
+  3.12), and the idempotent count `|E(𝒞_n)| = 2^{n-1}` and ratio asymptotic
+  `R_n ~ √(πn)(n+1)/2^{n+1}` (Theorem 3.19).
 
 ## Source & Attribution
 
@@ -66,7 +67,7 @@ The formalization covers Sections 1–3:
 | Formula (3.13) on `𝒪_n`, (3.18), (3.19) | `Papers.arxiv_2611_15369.probOrderPresOrbits_eq_pO`, `Papers.arxiv_2611_15369.pO_succ`, `Papers.arxiv_2611_15369.pO_lt_pO_succ_iff`, `Papers.arxiv_2611_15369.pO_succ_le_pO_iff` |
 | Theorem 3.12 (unique/bimodal, min, asymptotic) | `Papers.arxiv_2611_15369.theorem_3_12_mode_unique`, `Papers.arxiv_2611_15369.theorem_3_12_mode_bimodal`, `Papers.arxiv_2611_15369.theorem_3_12_min_at_n`, `Papers.arxiv_2611_15369.theorem_3_12_asymptotic`, `Papers.arxiv_2611_15369.theorem_3_12_mode_counterexample_orbits` |
 | Lemma 3.15 (`NO(n, k)` recurrence) | `Papers.arxiv_2611_15369.lemma_3_15`, `Papers.arxiv_2611_15369.lemma_3_15_add` |
-| Theorem 3.19 (`|E(𝒞_n)| = F_{2n-1}`) | `Papers.arxiv_2611_15369.card_idempotent_decOrderPres`, `Papers.arxiv_2611_15369.theorem_3_19` |
+| Theorem 3.19 (`|E(𝒞_n)| = 2^{n-1}` & asymptotic) | `Papers.arxiv_2611_15369.card_idempotent_decOrderPres`, `Papers.arxiv_2611_15369.theorem_3_19` |
 
 Non-vacuity witnesses are in `Papers/arxiv_2611_15369/NonVacuity.lean`.
 
