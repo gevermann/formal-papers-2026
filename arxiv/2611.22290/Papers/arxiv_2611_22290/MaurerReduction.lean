@@ -33,12 +33,14 @@ Formalizes Steps 1–3 of Maurer's reduction (`sec_reduction.tex:8–72`) and
 Theorem 1 (`thm:main`, `main.tex:103–108`) of Yuwen Zhou (`arXiv:2611.22290v1`),
 parameterized over a `Genus2CurveData p` advice record:
 1. Advice size: `5 ℓ + 4 (4 ℓ + 2) + 4 (2 ℓ + 1) + ℓ = 30 ℓ + 12` bits.
-2. Step 1 (embedding): `f(a + r) = b²` embeds `a + r` as `D = embed (a + r) b`
-   in `J_f(𝔽_p)` (with at least `p / 3` valid shifts `r` when `150 ≤ p`).
-3. Step 2 (Sylow Pohlig–Hellman): `hiddenPohligHellman` recovers
-   `κ_{i,q} < q^{v_q(n_i)}` for each prime `q ∣ N`.
+2. Step 1 (embedding): `f(a + r) = b²` embeds `a + r` as the Mumford divisor
+   `D = affineMumford σ.f (a + r) b` in `J_f(𝔽_p)` (computed via `bbfSqrt` and
+   `bbfAffineMumford` in `EncodedMumford Enc`, with at least `p / 3` valid shifts `r`
+   when `150 ≤ p`).
+3. Step 2 (Sylow Pohlig–Hellman): `bbfHiddenPohligHellman` / `hiddenPohligHellman`
+   recovers `κ_{i,q} < q^{v_q(n_i)}` for each prime `q ∣ N`.
 4. Step 3 (CRT reconstruction): CRT yields `k_i < n_i` with `E = ∑_i k_i • B_i = D`,
-   and reading off `xCoord E - r` recovers `a`.
+   and reading off `-(σ.toMumford E).u.coeff 0 - r` recovers `a`.
 -/
 
 namespace Papers.arxiv_2611_22290
