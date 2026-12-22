@@ -805,179 +805,420 @@ abbrev Lang := ∀ n : ℕ, BitString n → Bool
 /-- Abstract model of uniform and non-uniform polynomial-time randomized computation
 (Section 2.2), closed under standard polynomial-time combinators and Adleman's theorem
 (`ioBPP/poly ⊆ ioP/poly`, Remark 6). -/
-structure CompModel where
-  /-- Uniform PPT predicate on length-indexed randomized maps. -/
-  IsUniformPPT : ∀ {α β : ℕ → Type} [∀ n, Fintype (α n)] [∀ n, Fintype (β n)],
-    (∀ n, α n → FinDist (β n)) → Prop
-  /-- Non-uniform PPT predicate on length-indexed randomized maps. -/
-  IsNonUniformPPT : ∀ {α β : ℕ → Type} [∀ n, Fintype (α n)] [∀ n, Fintype (β n)],
-    (∀ n, α n → FinDist (β n)) → Prop
-  /-- Deterministic polynomial-time predicate. -/
-  IsUniformDet : ∀ {α β : ℕ → Type} [∀ n, Fintype (α n)] [∀ n, Fintype (β n)],
-    (∀ n, α n → β n) → Prop
-  /-- Every uniform PPT algorithm is non-uniform PPT. -/
-  uniform_to_nonuniform :
+inductive CompModel where
+  | mk
+    -- Uniform PPT predicate on length-indexed randomized maps.
+    (IsUniformPPT : ∀ {α β : ℕ → Type} [∀ n, Fintype (α n)] [∀ n, Fintype (β n)],
+      (∀ n, α n → FinDist (β n)) → Prop)
+    -- Non-uniform PPT predicate on length-indexed randomized maps.
+    (IsNonUniformPPT : ∀ {α β : ℕ → Type} [∀ n, Fintype (α n)] [∀ n, Fintype (β n)],
+      (∀ n, α n → FinDist (β n)) → Prop)
+    -- Deterministic polynomial-time predicate.
+    (IsUniformDet : ∀ {α β : ℕ → Type} [∀ n, Fintype (α n)] [∀ n, Fintype (β n)],
+      (∀ n, α n → β n) → Prop)
+    -- Every uniform PPT algorithm is non-uniform PPT.
+    (uniform_to_nonuniform :
+      ∀ {α β : ℕ → Type} [∀ n, Fintype (α n)] [∀ n, Fintype (β n)]
+        {f : ∀ n, α n → FinDist (β n)}, IsUniformPPT f → IsNonUniformPPT f)
+    -- Deterministic poly-time functions are uniform PPT (via `FinDist.pure`).
+    (det_to_uniform :
+      ∀ {α β : ℕ → Type} [∀ n, Fintype (α n)] [∀ n, Fintype (β n)]
+        [∀ n, DecidableEq (β n)] {f : ∀ n, α n → β n},
+        IsUniformDet f → IsUniformPPT (fun n a ↦ FinDist.pure (f n a)))
+    -- Non-uniform PPT is closed under precomposition with deterministic poly-time maps.
+    (nonuniform_precomp :
+      ∀ {α β γ : ℕ → Type} [∀ n, Fintype (α n)] [∀ n, Fintype (β n)] [∀ n, Fintype (γ n)]
+        {f : ∀ n, α n → β n} {g : ∀ n, β n → FinDist (γ n)},
+        IsUniformDet f → IsNonUniformPPT g → IsNonUniformPPT (fun n a ↦ g n (f n a)))
+    -- Non-uniform PPT is closed under monadic composition (`bind`).
+    (nonuniform_bind :
+      ∀ {α β γ : ℕ → Type} [∀ n, Fintype (α n)] [∀ n, Fintype (β n)] [∀ n, Fintype (γ n)]
+        {f : ∀ n, α n → FinDist (β n)} {g : ∀ n, α n → β n → FinDist (γ n)},
+        IsNonUniformPPT f →
+        IsNonUniformPPT (fun n (p : α n × β n) ↦ g n p.1 p.2) →
+        IsNonUniformPPT (fun n a ↦ (f n a).bind (g n a)))
+    -- Non-uniform PPT is closed under polynomial-length i.i.d. repetition and aggregation.
+    (nonuniform_repeat :
+      ∀ {α β γ : ℕ → Type} [∀ n, Fintype (α n)] [∀ n, Fintype (β n)] [∀ n, Fintype (γ n)]
+        (T : ℕ → ℕ) (_hT : PolyBounded (fun n ↦ (T n : ℝ)))
+        (step : ∀ n, α n → FinDist (β n))
+        (agg : ∀ n, α n → (Fin (T n) → β n) → γ n)
+        [∀ n, DecidableEq (γ n)],
+        IsNonUniformPPT step →
+        IsUniformDet (fun n (p : α n × (Fin (T n) → β n)) ↦ agg n p.1 p.2) →
+        IsNonUniformPPT (fun n a ↦ (FinDist.iid (T n) (step n a)).bind
+          (fun v ↦ FinDist.pure (agg n a v))))
+    -- Deterministic polynomial-time functions are closed under composition.
+    (det_comp :
+      ∀ {α β γ : ℕ → Type} [∀ n, Fintype (α n)] [∀ n, Fintype (β n)] [∀ n, Fintype (γ n)]
+        {f : ∀ n, α n → β n} {g : ∀ n, β n → γ n},
+        IsUniformDet f → IsUniformDet g → IsUniformDet (fun n a ↦ g n (f n a)))
+    -- First projection is deterministic polynomial-time.
+    (det_fst :
+      ∀ {α β : ℕ → Type} [∀ n, Fintype (α n)] [∀ n, Fintype (β n)],
+        IsUniformDet (fun n (p : α n × β n) ↦ p.1))
+    -- Second projection is deterministic polynomial-time.
+    (det_snd :
+      ∀ {α β : ℕ → Type} [∀ n, Fintype (α n)] [∀ n, Fintype (β n)],
+        IsUniformDet (fun n (p : α n × β n) ↦ p.2))
+    -- Pairing two deterministic polynomial-time functions is deterministic polynomial-time.
+    (det_pair :
+      ∀ {α β γ : ℕ → Type} [∀ n, Fintype (α n)] [∀ n, Fintype (β n)] [∀ n, Fintype (γ n)]
+        {f : ∀ n, α n → β n} {g : ∀ n, α n → γ n},
+        IsUniformDet f → IsUniformDet g → IsUniformDet (fun n a ↦ (f n a, g n a)))
+    -- Selecting the first entry in a polynomial-length list satisfying a `IsUniformDet`
+    -- predicate is deterministic polynomial-time.
+    (det_first_accept :
+      ∀ (T : ℕ → ℕ) {α β : ℕ → Type} [∀ n, Fintype (α n)] [∀ n, Fintype (β n)]
+        (pred : ∀ n, α n → β n → Bool) (default : ∀ n, β n),
+        PolyBounded (fun n ↦ (T n : ℝ)) →
+        IsUniformDet (fun n (p : α n × β n) ↦ pred n p.1 p.2) →
+        IsUniformDet (fun n (p : α n × (Fin (T n) → β n)) ↦
+          if h : 0 < T n then (List.ofFn p.2).find? (pred n p.1) |>.getD (p.2 ⟨0, h⟩)
+          else default n))
+    -- Thresholding `countTrue` on a polynomial-length Boolean vector is deterministic poly-time.
+    (det_count_any :
+      ∀ (T : ℕ → ℕ) {α : ℕ → Type} [∀ n, Fintype (α n)],
+        PolyBounded (fun n ↦ (T n : ℝ)) →
+        IsUniformDet (fun n (p : α n × (Fin (T n) → Bool)) ↦ decide (1 ≤ countTrue p.2)))
+    -- Distinguishers combining `2 * countTrue ≤ 3 * n` with a deterministic poly-time predicate
+    -- are deterministic poly-time.
+    (det_count_and :
+      ∀ (T : ℕ → ℕ) {α : ℕ → Type} [∀ n, Fintype (α n)] (pred : ∀ n, α n → Bool),
+        PolyBounded (fun n ↦ (T n : ℝ)) →
+        IsUniformDet pred →
+        IsUniformDet (fun n (p : α n × (Fin (T n) → Bool)) ↦
+          decide (2 * countTrue p.2 ≤ 3 * n) && pred n p.1))
+    -- Sampling uniform random bitstrings of polynomial length is uniform PPT.
+    (uniform_unif :
+      ∀ {α : ℕ → Type} [∀ n, Fintype (α n)] (m : ℕ → ℕ),
+        PolyBounded (fun n ↦ (m n : ℝ)) →
+        IsUniformPPT (fun n (_ : α n) ↦ FinDist.uniform (BitString (m n))))
+    -- Sequential polynomial-length iteration of a non-uniform PPT transition is non-uniform PPT.
+    (nonuniform_iter :
+      ∀ {α σ : ℕ → Type} [∀ n, Fintype (α n)] [∀ n, Fintype (σ n)] [∀ n, DecidableEq (σ n)]
+        (r : ℕ → ℕ) (_hr : PolyBounded (fun n ↦ (r n : ℝ)))
+        (step : ∀ n, α n → Fin (r n) → σ n → FinDist (σ n))
+        (init : ∀ n, α n → σ n)
+        (run : ∀ n, α n → FinDist (σ n)),
+        IsNonUniformPPT (fun n (p : α n × Fin (r n) × σ n) ↦ step n p.1 p.2.1 p.2.2) →
+        IsUniformDet init →
+        (∀ n a, run n a = Fin.foldl (r n)
+          (fun acc j ↦ acc.bind (step n a j)) (FinDist.pure (init n a))) →
+        IsNonUniformPPT run)
+    -- Indexing a polynomial-length vector is deterministic polynomial-time.
+    (det_fin_get :
+      ∀ {k : ℕ → ℕ} {β : ℕ → Type} [∀ n, Fintype (β n)],
+        PolyBounded (fun n ↦ (k n : ℝ)) →
+        IsUniformDet (fun n (p : (Fin (k n) → β n) × Fin (k n)) ↦ p.1 p.2))
+    -- Updating an entry in a polynomial-length vector is deterministic polynomial-time.
+    (det_fin_update :
+      ∀ {k : ℕ → ℕ} {β : ℕ → Type} [∀ n, Fintype (β n)],
+        PolyBounded (fun n ↦ (k n : ℝ)) →
+        IsUniformDet (fun n (p : (Fin (k n) → β n) × Fin (k n) × β n) ↦
+          Function.update p.1 p.2.1 p.2.2))
+    -- Constant all-`false` vector table is deterministic polynomial-time.
+    (det_const_false_vec :
+      ∀ {α : ℕ → Type} [∀ n, Fintype (α n)] (k m : ℕ → ℕ),
+        PolyBounded (fun n ↦ (k n : ℝ)) →
+        PolyBounded (fun n ↦ (m n : ℝ)) →
+        IsUniformDet (fun n (_ : α n) (_ : Fin (k n)) (_ : Fin (m n)) ↦ false))
+    -- Branching on a `IsUniformDet` Boolean condition preserves `IsUniformDet`.
+    (det_if :
+      ∀ {α β : ℕ → Type} [∀ n, Fintype (α n)] [∀ n, Fintype (β n)]
+        (cond : ∀ n, α n → Bool) {f g : ∀ n, α n → β n},
+        IsUniformDet cond → IsUniformDet f → IsUniformDet g →
+        IsUniformDet (fun n a ↦ if cond n a then f n a else g n a))
+    -- Branching on a `IsUniformDet` Boolean condition preserves `IsNonUniformPPT`.
+    (nonuniform_if :
+      ∀ {α β : ℕ → Type} [∀ n, Fintype (α n)] [∀ n, Fintype (β n)]
+        (cond : ∀ n, α n → Bool) {f g : ∀ n, α n → FinDist (β n)},
+        IsUniformDet cond → IsNonUniformPPT f → IsNonUniformPPT g →
+        IsNonUniformPPT (fun n a ↦ if cond n a then f n a else g n a))
+    -- Comparing two `Fin (k n)` indices is deterministic polynomial-time.
+    (det_fin_lt :
+      ∀ {k : ℕ → ℕ}, PolyBounded (fun n ↦ (k n : ℝ)) →
+        IsUniformDet (fun n (p : Fin (k n) × Fin (k n)) ↦ decide (p.1.1 < p.2.1)))
+    -- Tabulating a deterministic polynomial-time function over `Fin (k n)` is `IsUniformDet`.
+    (det_fin_tabulate :
+      ∀ {k : ℕ → ℕ} {α β : ℕ → Type} [∀ n, Fintype (α n)] [∀ n, Fintype (β n)],
+        PolyBounded (fun n ↦ (k n : ℝ)) →
+        ∀ {f : ∀ n, α n → Fin (k n) → β n},
+        IsUniformDet (fun n (p : α n × Fin (k n)) ↦ f n p.1 p.2) →
+        IsUniformDet f)
+    -- Checking `bitsToNat v < k n` is deterministic polynomial-time.
+    (det_bitsToFin_lt :
+      ∀ (k : ℕ → ℕ), PolyBounded (fun n ↦ (k n : ℝ)) →
+        IsUniformDet (fun n (v : BitString (Nat.clog 2 (k n))) ↦
+          decide ((∑ j : Fin (Nat.clog 2 (k n)), if v j = true then 2 ^ j.1 else 0) < k n)))
+    -- Decoding a `Nat.clog 2 (k n)`-bit string to `Fin (k n)` (defaulting to `0`) is
+    -- deterministic polynomial-time.
+    (det_bitsToFin :
+      ∀ (k : ℕ → ℕ) (hk : ∀ n, 1 ≤ k n), PolyBounded (fun n ↦ (k n : ℝ)) →
+        IsUniformDet (fun n (v : BitString (Nat.clog 2 (k n))) ↦
+          if h : (∑ j : Fin (Nat.clog 2 (k n)), if v j = true then 2 ^ j.1 else 0) < k n
+          then (⟨∑ j : Fin (Nat.clog 2 (k n)), if v j = true then 2 ^ j.1 else 0, h⟩ : Fin (k n))
+          else ⟨0, hk n⟩))
+    -- Constant `false` is deterministic polynomial-time.
+    (det_const_false :
+      ∀ {α : ℕ → Type} [∀ n, Fintype (α n)],
+        IsUniformDet (fun n (_ : α n) ↦ false))
+    -- Infinitely-often `P/poly` languages.
+    (InIoPpoly : Lang → Prop)
+    -- Remark 6 (`rmk:bpppoly-vs-ppoly` / Adleman's theorem): `ioBPP/poly ⊆ ioP/poly`.
+    (ioBPPpoly_subset_ioPpoly : ∀ L : Lang,
+      (∃ (Alg : ∀ n, BitString n → FinDist Bool), IsNonUniformPPT Alg ∧
+        ∃ (a b p : ℕ → ℝ), PolyBounded p ∧ (∀ n, 0 < p n) ∧
+          ∀ n₀ : ℕ, ∃ n ≥ n₀,
+            (∀ x : BitString n, L n x = true → a n ≤ (Alg n x).prob true) ∧
+            (∀ x : BitString n, L n x = false → (Alg n x).prob true ≤ b n) ∧
+            1 / p n ≤ a n - b n) →
+      InIoPpoly L)
+    -- `NP` membership predicate on languages.
+    (InNP : Lang → Prop)
+    -- `BPP` membership predicate on languages.
+    (InBPP : Lang → Prop)
+
+namespace CompModel
+
+/-- Uniform PPT predicate of a computational model `M`. -/
+@[expose] def IsUniformPPT (M : CompModel) :
+    ∀ {α β : ℕ → Type} [∀ n, Fintype (α n)] [∀ n, Fintype (β n)],
+      (∀ n, α n → FinDist (β n)) → Prop :=
+  match M with | .mk f _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => f
+
+/-- Non-uniform PPT predicate of a computational model `M`. -/
+@[expose] def IsNonUniformPPT (M : CompModel) :
+    ∀ {α β : ℕ → Type} [∀ n, Fintype (α n)] [∀ n, Fintype (β n)],
+      (∀ n, α n → FinDist (β n)) → Prop :=
+  match M with | .mk _ f _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => f
+
+/-- Deterministic polynomial-time predicate of a computational model `M`. -/
+@[expose] def IsUniformDet (M : CompModel) :
+    ∀ {α β : ℕ → Type} [∀ n, Fintype (α n)] [∀ n, Fintype (β n)],
+      (∀ n, α n → β n) → Prop :=
+  match M with | .mk _ _ f _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => f
+
+/-- Every uniform PPT algorithm is non-uniform PPT. -/
+theorem uniform_to_nonuniform (M : CompModel) :
     ∀ {α β : ℕ → Type} [∀ n, Fintype (α n)] [∀ n, Fintype (β n)]
-      {f : ∀ n, α n → FinDist (β n)}, IsUniformPPT f → IsNonUniformPPT f
-  /-- Deterministic poly-time functions are uniform PPT (via `FinDist.pure`). -/
-  det_to_uniform :
+      {f : ∀ n, α n → FinDist (β n)}, M.IsUniformPPT f → M.IsNonUniformPPT f :=
+  match M with | .mk _ _ _ h _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => h
+
+/-- Deterministic poly-time functions are uniform PPT (via `FinDist.pure`). -/
+theorem det_to_uniform (M : CompModel) :
     ∀ {α β : ℕ → Type} [∀ n, Fintype (α n)] [∀ n, Fintype (β n)]
       [∀ n, DecidableEq (β n)] {f : ∀ n, α n → β n},
-      IsUniformDet f → IsUniformPPT (fun n a ↦ FinDist.pure (f n a))
-  /-- Non-uniform PPT is closed under precomposition with deterministic poly-time maps. -/
-  nonuniform_precomp :
+      M.IsUniformDet f → M.IsUniformPPT (fun n a ↦ FinDist.pure (f n a)) :=
+  match M with | .mk _ _ _ _ h _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => h
+
+/-- Non-uniform PPT is closed under precomposition with deterministic poly-time maps. -/
+theorem nonuniform_precomp (M : CompModel) :
     ∀ {α β γ : ℕ → Type} [∀ n, Fintype (α n)] [∀ n, Fintype (β n)] [∀ n, Fintype (γ n)]
       {f : ∀ n, α n → β n} {g : ∀ n, β n → FinDist (γ n)},
-      IsUniformDet f → IsNonUniformPPT g → IsNonUniformPPT (fun n a ↦ g n (f n a))
-  /-- Non-uniform PPT is closed under monadic composition (`bind`). -/
-  nonuniform_bind :
+      M.IsUniformDet f → M.IsNonUniformPPT g → M.IsNonUniformPPT (fun n a ↦ g n (f n a)) :=
+  match M with | .mk _ _ _ _ _ h _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => h
+
+/-- Non-uniform PPT is closed under monadic composition (`bind`). -/
+theorem nonuniform_bind (M : CompModel) :
     ∀ {α β γ : ℕ → Type} [∀ n, Fintype (α n)] [∀ n, Fintype (β n)] [∀ n, Fintype (γ n)]
       {f : ∀ n, α n → FinDist (β n)} {g : ∀ n, α n → β n → FinDist (γ n)},
-      IsNonUniformPPT f →
-      IsNonUniformPPT (fun n (p : α n × β n) ↦ g n p.1 p.2) →
-      IsNonUniformPPT (fun n a ↦ (f n a).bind (g n a))
-  /-- Non-uniform PPT is closed under polynomial-length i.i.d. repetition and aggregation. -/
-  nonuniform_repeat :
+      M.IsNonUniformPPT f →
+      M.IsNonUniformPPT (fun n (p : α n × β n) ↦ g n p.1 p.2) →
+      M.IsNonUniformPPT (fun n a ↦ (f n a).bind (g n a)) :=
+  match M with | .mk _ _ _ _ _ _ h _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => h
+
+/-- Non-uniform PPT is closed under polynomial-length i.i.d. repetition and aggregation. -/
+theorem nonuniform_repeat (M : CompModel) :
     ∀ {α β γ : ℕ → Type} [∀ n, Fintype (α n)] [∀ n, Fintype (β n)] [∀ n, Fintype (γ n)]
       (T : ℕ → ℕ) (_hT : PolyBounded (fun n ↦ (T n : ℝ)))
       (step : ∀ n, α n → FinDist (β n))
       (agg : ∀ n, α n → (Fin (T n) → β n) → γ n)
       [∀ n, DecidableEq (γ n)],
-      IsNonUniformPPT step →
-      IsUniformDet (fun n (p : α n × (Fin (T n) → β n)) ↦ agg n p.1 p.2) →
-      IsNonUniformPPT (fun n a ↦ (FinDist.iid (T n) (step n a)).bind
-        (fun v ↦ FinDist.pure (agg n a v)))
-  /-- Deterministic polynomial-time functions are closed under composition. -/
-  det_comp :
+      M.IsNonUniformPPT step →
+      M.IsUniformDet (fun n (p : α n × (Fin (T n) → β n)) ↦ agg n p.1 p.2) →
+      M.IsNonUniformPPT (fun n a ↦ (FinDist.iid (T n) (step n a)).bind
+        (fun v ↦ FinDist.pure (agg n a v))) :=
+  match M with | .mk _ _ _ _ _ _ _ h _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => h
+
+/-- Deterministic polynomial-time functions are closed under composition. -/
+theorem det_comp (M : CompModel) :
     ∀ {α β γ : ℕ → Type} [∀ n, Fintype (α n)] [∀ n, Fintype (β n)] [∀ n, Fintype (γ n)]
       {f : ∀ n, α n → β n} {g : ∀ n, β n → γ n},
-      IsUniformDet f → IsUniformDet g → IsUniformDet (fun n a ↦ g n (f n a))
-  /-- First projection is deterministic polynomial-time. -/
-  det_fst :
+      M.IsUniformDet f → M.IsUniformDet g → M.IsUniformDet (fun n a ↦ g n (f n a)) :=
+  match M with | .mk _ _ _ _ _ _ _ _ h _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => h
+
+/-- First projection is deterministic polynomial-time. -/
+theorem det_fst (M : CompModel) :
     ∀ {α β : ℕ → Type} [∀ n, Fintype (α n)] [∀ n, Fintype (β n)],
-      IsUniformDet (fun n (p : α n × β n) ↦ p.1)
-  /-- Second projection is deterministic polynomial-time. -/
-  det_snd :
+      M.IsUniformDet (fun n (p : α n × β n) ↦ p.1) :=
+  match M with | .mk _ _ _ _ _ _ _ _ _ h _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => h
+
+/-- Second projection is deterministic polynomial-time. -/
+theorem det_snd (M : CompModel) :
     ∀ {α β : ℕ → Type} [∀ n, Fintype (α n)] [∀ n, Fintype (β n)],
-      IsUniformDet (fun n (p : α n × β n) ↦ p.2)
-  /-- Pairing two deterministic polynomial-time functions is deterministic polynomial-time. -/
-  det_pair :
+      M.IsUniformDet (fun n (p : α n × β n) ↦ p.2) :=
+  match M with | .mk _ _ _ _ _ _ _ _ _ _ h _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => h
+
+/-- Pairing two deterministic polynomial-time functions is deterministic polynomial-time. -/
+theorem det_pair (M : CompModel) :
     ∀ {α β γ : ℕ → Type} [∀ n, Fintype (α n)] [∀ n, Fintype (β n)] [∀ n, Fintype (γ n)]
       {f : ∀ n, α n → β n} {g : ∀ n, α n → γ n},
-      IsUniformDet f → IsUniformDet g → IsUniformDet (fun n a ↦ (f n a, g n a))
-  /-- Selecting the first entry in a polynomial-length list satisfying a `IsUniformDet`
-  predicate is deterministic polynomial-time. -/
-  det_first_accept :
+      M.IsUniformDet f → M.IsUniformDet g → M.IsUniformDet (fun n a ↦ (f n a, g n a)) :=
+  match M with | .mk _ _ _ _ _ _ _ _ _ _ _ h _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => h
+
+/-- Selecting the first entry in a polynomial-length list satisfying a `IsUniformDet`
+predicate is deterministic polynomial-time. -/
+theorem det_first_accept (M : CompModel) :
     ∀ (T : ℕ → ℕ) {α β : ℕ → Type} [∀ n, Fintype (α n)] [∀ n, Fintype (β n)]
       (pred : ∀ n, α n → β n → Bool) (default : ∀ n, β n),
       PolyBounded (fun n ↦ (T n : ℝ)) →
-      IsUniformDet (fun n (p : α n × β n) ↦ pred n p.1 p.2) →
-      IsUniformDet (fun n (p : α n × (Fin (T n) → β n)) ↦
+      M.IsUniformDet (fun n (p : α n × β n) ↦ pred n p.1 p.2) →
+      M.IsUniformDet (fun n (p : α n × (Fin (T n) → β n)) ↦
         if h : 0 < T n then (List.ofFn p.2).find? (pred n p.1) |>.getD (p.2 ⟨0, h⟩)
-        else default n)
-  /-- Thresholding `countTrue` on a polynomial-length Boolean vector is deterministic poly-time. -/
-  det_count_any :
+        else default n) :=
+  match M with | .mk _ _ _ _ _ _ _ _ _ _ _ _ h _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => h
+
+/-- Thresholding `countTrue` on a polynomial-length Boolean vector is deterministic poly-time. -/
+theorem det_count_any (M : CompModel) :
     ∀ (T : ℕ → ℕ) {α : ℕ → Type} [∀ n, Fintype (α n)],
       PolyBounded (fun n ↦ (T n : ℝ)) →
-      IsUniformDet (fun n (p : α n × (Fin (T n) → Bool)) ↦ decide (1 ≤ countTrue p.2))
-  /-- Distinguishers combining `2 * countTrue ≤ 3 * n` with a deterministic poly-time predicate
-  are deterministic poly-time. -/
-  det_count_and :
+      M.IsUniformDet (fun n (p : α n × (Fin (T n) → Bool)) ↦ decide (1 ≤ countTrue p.2)) :=
+  match M with | .mk _ _ _ _ _ _ _ _ _ _ _ _ _ h _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => h
+
+/-- Distinguishers combining `2 * countTrue ≤ 3 * n` with a deterministic poly-time predicate
+are deterministic poly-time. -/
+theorem det_count_and (M : CompModel) :
     ∀ (T : ℕ → ℕ) {α : ℕ → Type} [∀ n, Fintype (α n)] (pred : ∀ n, α n → Bool),
       PolyBounded (fun n ↦ (T n : ℝ)) →
-      IsUniformDet pred →
-      IsUniformDet (fun n (p : α n × (Fin (T n) → Bool)) ↦
-        decide (2 * countTrue p.2 ≤ 3 * n) && pred n p.1)
-  /-- Sampling uniform random bitstrings of polynomial length is uniform PPT. -/
-  uniform_unif :
+      M.IsUniformDet pred →
+      M.IsUniformDet (fun n (p : α n × (Fin (T n) → Bool)) ↦
+        decide (2 * countTrue p.2 ≤ 3 * n) && pred n p.1) :=
+  match M with | .mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ h _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => h
+
+/-- Sampling uniform random bitstrings of polynomial length is uniform PPT. -/
+theorem uniform_unif (M : CompModel) :
     ∀ {α : ℕ → Type} [∀ n, Fintype (α n)] (m : ℕ → ℕ),
       PolyBounded (fun n ↦ (m n : ℝ)) →
-      IsUniformPPT (fun n (_ : α n) ↦ FinDist.uniform (BitString (m n)))
-  /-- Sequential polynomial-length iteration of a non-uniform PPT transition is
-  non-uniform PPT. -/
-  nonuniform_iter :
+      M.IsUniformPPT (fun n (_ : α n) ↦ FinDist.uniform (BitString (m n))) :=
+  match M with | .mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ h _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => h
+
+/-- Sequential polynomial-length iteration of a non-uniform PPT transition is
+non-uniform PPT. -/
+theorem nonuniform_iter (M : CompModel) :
     ∀ {α σ : ℕ → Type} [∀ n, Fintype (α n)] [∀ n, Fintype (σ n)] [∀ n, DecidableEq (σ n)]
       (r : ℕ → ℕ) (_hr : PolyBounded (fun n ↦ (r n : ℝ)))
       (step : ∀ n, α n → Fin (r n) → σ n → FinDist (σ n))
       (init : ∀ n, α n → σ n)
       (run : ∀ n, α n → FinDist (σ n)),
-      IsNonUniformPPT (fun n (p : α n × Fin (r n) × σ n) ↦ step n p.1 p.2.1 p.2.2) →
-      IsUniformDet init →
+      M.IsNonUniformPPT (fun n (p : α n × Fin (r n) × σ n) ↦ step n p.1 p.2.1 p.2.2) →
+      M.IsUniformDet init →
       (∀ n a, run n a = Fin.foldl (r n)
         (fun acc j ↦ acc.bind (step n a j)) (FinDist.pure (init n a))) →
-      IsNonUniformPPT run
-  /-- Indexing a polynomial-length vector is deterministic polynomial-time. -/
-  det_fin_get :
+      M.IsNonUniformPPT run :=
+  match M with | .mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ h _ _ _ _ _ _ _ _ _ _ _ _ _ _ => h
+
+/-- Indexing a polynomial-length vector is deterministic polynomial-time. -/
+theorem det_fin_get (M : CompModel) :
     ∀ {k : ℕ → ℕ} {β : ℕ → Type} [∀ n, Fintype (β n)],
       PolyBounded (fun n ↦ (k n : ℝ)) →
-      IsUniformDet (fun n (p : (Fin (k n) → β n) × Fin (k n)) ↦ p.1 p.2)
-  /-- Updating an entry in a polynomial-length vector is deterministic polynomial-time. -/
-  det_fin_update :
+      M.IsUniformDet (fun n (p : (Fin (k n) → β n) × Fin (k n)) ↦ p.1 p.2) :=
+  match M with | .mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ h _ _ _ _ _ _ _ _ _ _ _ _ _ => h
+
+/-- Updating an entry in a polynomial-length vector is deterministic polynomial-time. -/
+theorem det_fin_update (M : CompModel) :
     ∀ {k : ℕ → ℕ} {β : ℕ → Type} [∀ n, Fintype (β n)],
       PolyBounded (fun n ↦ (k n : ℝ)) →
-      IsUniformDet (fun n (p : (Fin (k n) → β n) × Fin (k n) × β n) ↦
-        Function.update p.1 p.2.1 p.2.2)
-  /-- Constant all-`false` vector table is deterministic polynomial-time. -/
-  det_const_false_vec :
+      M.IsUniformDet (fun n (p : (Fin (k n) → β n) × Fin (k n) × β n) ↦
+        Function.update p.1 p.2.1 p.2.2) :=
+  match M with | .mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ h _ _ _ _ _ _ _ _ _ _ _ _ => h
+
+/-- Constant all-`false` vector table is deterministic polynomial-time. -/
+theorem det_const_false_vec (M : CompModel) :
     ∀ {α : ℕ → Type} [∀ n, Fintype (α n)] (k m : ℕ → ℕ),
       PolyBounded (fun n ↦ (k n : ℝ)) →
       PolyBounded (fun n ↦ (m n : ℝ)) →
-      IsUniformDet (fun n (_ : α n) (_ : Fin (k n)) (_ : Fin (m n)) ↦ false)
-  /-- Branching on a `IsUniformDet` Boolean condition preserves `IsUniformDet`. -/
-  det_if :
+      M.IsUniformDet (fun n (_ : α n) (_ : Fin (k n)) (_ : Fin (m n)) ↦ false) :=
+  match M with | .mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ h _ _ _ _ _ _ _ _ _ _ _ => h
+
+/-- Branching on a `IsUniformDet` Boolean condition preserves `IsUniformDet`. -/
+theorem det_if (M : CompModel) :
     ∀ {α β : ℕ → Type} [∀ n, Fintype (α n)] [∀ n, Fintype (β n)]
       (cond : ∀ n, α n → Bool) {f g : ∀ n, α n → β n},
-      IsUniformDet cond → IsUniformDet f → IsUniformDet g →
-      IsUniformDet (fun n a ↦ if cond n a then f n a else g n a)
-  /-- Branching on a `IsUniformDet` Boolean condition preserves `IsNonUniformPPT`. -/
-  nonuniform_if :
+      M.IsUniformDet cond → M.IsUniformDet f → M.IsUniformDet g →
+      M.IsUniformDet (fun n a ↦ if cond n a then f n a else g n a) :=
+  match M with | .mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ h _ _ _ _ _ _ _ _ _ _ => h
+
+/-- Branching on a `IsUniformDet` Boolean condition preserves `IsNonUniformPPT`. -/
+theorem nonuniform_if (M : CompModel) :
     ∀ {α β : ℕ → Type} [∀ n, Fintype (α n)] [∀ n, Fintype (β n)]
       (cond : ∀ n, α n → Bool) {f g : ∀ n, α n → FinDist (β n)},
-      IsUniformDet cond → IsNonUniformPPT f → IsNonUniformPPT g →
-      IsNonUniformPPT (fun n a ↦ if cond n a then f n a else g n a)
-  /-- Comparing two `Fin (k n)` indices is deterministic polynomial-time. -/
-  det_fin_lt :
+      M.IsUniformDet cond → M.IsNonUniformPPT f → M.IsNonUniformPPT g →
+      M.IsNonUniformPPT (fun n a ↦ if cond n a then f n a else g n a) :=
+  match M with | .mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ h _ _ _ _ _ _ _ _ _ => h
+
+/-- Comparing two `Fin (k n)` indices is deterministic polynomial-time. -/
+theorem det_fin_lt (M : CompModel) :
     ∀ {k : ℕ → ℕ}, PolyBounded (fun n ↦ (k n : ℝ)) →
-      IsUniformDet (fun n (p : Fin (k n) × Fin (k n)) ↦ decide (p.1.1 < p.2.1))
-  /-- Tabulating a deterministic polynomial-time function over `Fin (k n)` is `IsUniformDet`. -/
-  det_fin_tabulate :
+      M.IsUniformDet (fun n (p : Fin (k n) × Fin (k n)) ↦ decide (p.1.1 < p.2.1)) :=
+  match M with | .mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ h _ _ _ _ _ _ _ _ => h
+
+/-- Tabulating a deterministic polynomial-time function over `Fin (k n)` is `IsUniformDet`. -/
+theorem det_fin_tabulate (M : CompModel) :
     ∀ {k : ℕ → ℕ} {α β : ℕ → Type} [∀ n, Fintype (α n)] [∀ n, Fintype (β n)],
       PolyBounded (fun n ↦ (k n : ℝ)) →
       ∀ {f : ∀ n, α n → Fin (k n) → β n},
-      IsUniformDet (fun n (p : α n × Fin (k n)) ↦ f n p.1 p.2) →
-      IsUniformDet f
-  /-- Checking `bitsToNat v < k n` is deterministic polynomial-time. -/
-  det_bitsToFin_lt :
+      M.IsUniformDet (fun n (p : α n × Fin (k n)) ↦ f n p.1 p.2) →
+      M.IsUniformDet f :=
+  match M with | .mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ h _ _ _ _ _ _ _ => h
+
+/-- Checking `bitsToNat v < k n` is deterministic polynomial-time. -/
+theorem det_bitsToFin_lt (M : CompModel) :
     ∀ (k : ℕ → ℕ), PolyBounded (fun n ↦ (k n : ℝ)) →
-      IsUniformDet (fun n (v : BitString (Nat.clog 2 (k n))) ↦
-        decide ((∑ j : Fin (Nat.clog 2 (k n)), if v j = true then 2 ^ j.1 else 0) < k n))
-  /-- Decoding a `Nat.clog 2 (k n)`-bit string to `Fin (k n)` (defaulting to `0`) is
-  deterministic polynomial-time. -/
-  det_bitsToFin :
+      M.IsUniformDet (fun n (v : BitString (Nat.clog 2 (k n))) ↦
+        decide ((∑ j : Fin (Nat.clog 2 (k n)), if v j = true then 2 ^ j.1 else 0) < k n)) :=
+  match M with | .mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ h _ _ _ _ _ _ => h
+
+/-- Decoding a `Nat.clog 2 (k n)`-bit string to `Fin (k n)` (defaulting to `0`) is
+deterministic polynomial-time. -/
+theorem det_bitsToFin (M : CompModel) :
     ∀ (k : ℕ → ℕ) (hk : ∀ n, 1 ≤ k n), PolyBounded (fun n ↦ (k n : ℝ)) →
-      IsUniformDet (fun n (v : BitString (Nat.clog 2 (k n))) ↦
+      M.IsUniformDet (fun n (v : BitString (Nat.clog 2 (k n))) ↦
         if h : (∑ j : Fin (Nat.clog 2 (k n)), if v j = true then 2 ^ j.1 else 0) < k n
         then (⟨∑ j : Fin (Nat.clog 2 (k n)), if v j = true then 2 ^ j.1 else 0, h⟩ : Fin (k n))
-        else ⟨0, hk n⟩)
-  /-- Constant `false` is deterministic polynomial-time. -/
-  det_const_false :
+        else ⟨0, hk n⟩) :=
+  match M with | .mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ h _ _ _ _ _ => h
+
+/-- Constant `false` is deterministic polynomial-time. -/
+theorem det_const_false (M : CompModel) :
     ∀ {α : ℕ → Type} [∀ n, Fintype (α n)],
-      IsUniformDet (fun n (_ : α n) ↦ false)
-  /-- Infinitely-often `P/poly` languages. -/
-  InIoPpoly : Lang → Prop
-  /-- Remark 6 (`rmk:bpppoly-vs-ppoly` / Adleman's theorem): `ioBPP/poly ⊆ ioP/poly`. -/
-  ioBPPpoly_subset_ioPpoly : ∀ L : Lang,
-    (∃ (Alg : ∀ n, BitString n → FinDist Bool), IsNonUniformPPT Alg ∧
+      M.IsUniformDet (fun n (_ : α n) ↦ false) :=
+  match M with | .mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ h _ _ _ _ => h
+
+/-- Infinitely-often `P/poly` languages of a computational model `M`. -/
+@[expose] def InIoPpoly (M : CompModel) : Lang → Prop :=
+  match M with | .mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ f _ _ _ => f
+
+/-- Remark 6 (`rmk:bpppoly-vs-ppoly` / Adleman's theorem): `ioBPP/poly ⊆ ioP/poly`. -/
+theorem ioBPPpoly_subset_ioPpoly (M : CompModel) : ∀ L : Lang,
+    (∃ (Alg : ∀ n, BitString n → FinDist Bool), M.IsNonUniformPPT Alg ∧
       ∃ (a b p : ℕ → ℝ), PolyBounded p ∧ (∀ n, 0 < p n) ∧
         ∀ n₀ : ℕ, ∃ n ≥ n₀,
           (∀ x : BitString n, L n x = true → a n ≤ (Alg n x).prob true) ∧
           (∀ x : BitString n, L n x = false → (Alg n x).prob true ≤ b n) ∧
           1 / p n ≤ a n - b n) →
-    InIoPpoly L
-  /-- `NP` membership predicate on languages. -/
-  InNP : Lang → Prop
-  /-- `BPP` membership predicate on languages. -/
-  InBPP : Lang → Prop
+    M.InIoPpoly L :=
+  match M with | .mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ h _ _ => h
+
+/-- `NP` membership predicate of a computational model `M`. -/
+@[expose] def InNP (M : CompModel) : Lang → Prop :=
+  match M with | .mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ f _ => f
+
+/-- `BPP` membership predicate of a computational model `M`. -/
+@[expose] def InBPP (M : CompModel) : Lang → Prop :=
+  match M with | .mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ f => f
+
+end CompModel
 
 /-- Auxiliary-input sampler `M(x; r)` from `m_i(n)` random bits to `m_o(n)` output bits. -/
 structure Sampler (M : CompModel) where

@@ -6,7 +6,7 @@ project:
   name: "arxiv-2602.17651"
   description: "Lean 4 formalization of Chakraborty, Hulett, Khurana, and Tomer (2026), Non-Trivial Zero-Knowledge Implies One-Way Functions."
   authors:
-    - "Formal Papers Contributors"
+    - "Gunnar Evermann"
   license: "Apache-2.0"
 
 sources:

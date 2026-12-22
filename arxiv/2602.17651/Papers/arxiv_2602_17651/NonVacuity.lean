@@ -30,38 +30,39 @@ public section
 
 /-- Trivial computational model in which all predicates hold, witnessing consistency of
 `CompModel` axioms. -/
-@[expose] noncomputable def trivialCompModel : CompModel where
-  IsUniformPPT := fun _ ↦ True
-  IsNonUniformPPT := fun _ ↦ True
-  IsUniformDet := fun _ ↦ True
-  uniform_to_nonuniform := by intros; trivial
-  det_to_uniform := by intros; trivial
-  nonuniform_precomp := by intros; trivial
-  nonuniform_bind := by intros; trivial
-  nonuniform_repeat := by intros; trivial
-  det_comp := by intros; trivial
-  det_fst := trivial
-  det_snd := trivial
-  det_pair := by intros; trivial
-  det_first_accept := by intros; trivial
-  det_count_any := by intros; trivial
-  det_count_and := by intros; trivial
-  uniform_unif := by intros; trivial
-  nonuniform_iter := by intros; trivial
-  det_fin_get := by intros; trivial
-  det_fin_update := by intros; trivial
-  det_const_false_vec := by intros; trivial
-  det_if := by intros; trivial
-  nonuniform_if := by intros; trivial
-  det_fin_lt := by intros; trivial
-  det_fin_tabulate := by intros; trivial
-  det_bitsToFin_lt := by intros; trivial
-  det_bitsToFin := by intros; trivial
-  det_const_false := by intros; trivial
-  InIoPpoly := fun _ ↦ True
-  ioBPPpoly_subset_ioPpoly := by intros; trivial
-  InNP := fun _ ↦ False
-  InBPP := fun _ ↦ True
+@[expose] noncomputable def trivialCompModel : CompModel :=
+  CompModel.mk
+    (fun _ ↦ True)
+    (fun _ ↦ True)
+    (fun _ ↦ True)
+    (by intros; trivial)
+    (by intros; trivial)
+    (by intros; trivial)
+    (by intros; trivial)
+    (by intros; trivial)
+    (by intros; trivial)
+    trivial
+    trivial
+    (by intros; trivial)
+    (by intros; trivial)
+    (by intros; trivial)
+    (by intros; trivial)
+    (by intros; trivial)
+    (by intros; trivial)
+    (by intros; trivial)
+    (by intros; trivial)
+    (by intros; trivial)
+    (by intros; trivial)
+    (by intros; trivial)
+    (by intros; trivial)
+    (by intros; trivial)
+    (by intros; trivial)
+    (by intros; trivial)
+    (by intros; trivial)
+    (fun _ ↦ True)
+    (by intros; trivial)
+    (fun _ ↦ False)
+    (fun _ ↦ True)
 
 /-- Trivial language `L(x) = true` for all `x`. -/
 @[expose] def allTrueLang : Lang := fun _ _ ↦ true
