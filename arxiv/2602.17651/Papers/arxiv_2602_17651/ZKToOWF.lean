@@ -5,14 +5,23 @@ Authors: Formal Papers Contributors
 -/
 module
 
+/- Source paper attribution (adapted work):
+   Adapted (AI-generated Lean 4 formalization) from: Suvradip Chakraborty, James Hulett,
+   Dakshita Khurana, and Kabir Tomer, "Non-Trivial Zero-Knowledge Implies One-Way Functions",
+   arXiv:2602.17651v1, 2026. Original paper copyright (c) 2026 the authors, licensed under
+   CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), provided without warranties.
+   Modifications: mathematical statements and proofs translated and formalized in Lean 4;
+   no endorsement by the original authors is implied. See README.md.
+-/
+
 public import Papers.arxiv_2602_17651.Prelims
 
 /-!
 # Section 4: Public-Coin Zero-Knowledge Arguments and OWFs
 
-This file formalizes Section 4 of *Zero-Knowledge Implies One-Way Functions from
-Infinitely-Often Universal Extrapolation* (Theorem 8 / `thm:zk-to-owf-wc` and
-Corollary 9 / `cor:zk-to-owf`): if `NP ⊈ ioP/poly` and `NP` admits a public-coin
+This file formalizes Section 4 of Chakraborty, Hulett, Khurana, and Tomer, *Non-Trivial
+Zero-Knowledge Implies One-Way Functions* (`arXiv:2602.17651v1`, Theorem 8 / `thm:zk-to-owf-wc`
+and Corollary 4 / `cor:zk-to-owf`): if `NP ⊈ ioP/poly` and `NP` admits a public-coin
 zero-knowledge argument with `ε_c + ε_s + ε_zk <_n 1 - 1/poly`, then infinitely-often
 universal extrapolation (`io-UE`) implies auxiliary-input one-way functions (`aiOWF`),
 and under a decision-to-inversion reduction implies standard one-way functions (`OWF`).
